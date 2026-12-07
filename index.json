@@ -15,9 +15,15 @@
     },
     "harbor": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.2.0",
-      "commit": "de668d6258388e64d3b8f3e67165571c82536fa6",
+      "version": "0.2.1",
+      "commit": "e5aab4133983e01f8c5aa3da854471c5587d684d",
       "entry": "packages/harbor/harbor.cp"
+    },
+    "sqlite": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "e5aab4133983e01f8c5aa3da854471c5587d684d",
+      "entry": "packages/sqlite/sqlite.cp"
     },
     "fmt": {
       "git": "https://github.com/FyzzX-999/cplus-fmt.git",
