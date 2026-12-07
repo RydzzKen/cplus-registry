@@ -587,19 +587,17 @@ fn new() {
     return true
   }
 
-  fn bind(port) { return net.listen(port) }
-  fn bind_all(port) { return net.listen(port, "0.0.0.0") }
+  fn bind(port, host = "127.0.0.1") { return net.listen(port, host) }
+  fn bind_all(port) { return bind(port, "0.0.0.0") }
   fn serve(server) { _serve(app, server) }
 
-  fn listen(port) {
-    let server = net.listen(port)
-    print("harbor listening on http://127.0.0.1:" + str(net.port(server)))
+  fn listen(port, host = "127.0.0.1") {
+    let server = net.listen(port, host)
+    print("harbor listening on http://" + host + ":" + str(net.port(server)))
     _serve(app, server)
   }
   fn listen_all(port) {
-    let server = net.listen(port, "0.0.0.0")
-    print("harbor listening on http://0.0.0.0:" + str(net.port(server)))
-    _serve(app, server)
+    listen(port, "0.0.0.0")
   }
 
   app["route"] = route

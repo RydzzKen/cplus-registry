@@ -38,7 +38,8 @@ tunggal; file pendamping belum disalin.
 Modul menjalankan kode saat diimpor, jadi katalog hanya boleh memuat modul yang
 telah ditinjau.
 
-Katalog awal menyediakan `float_utils`, `rich`, dan `harbor`. `float_utils` dan
-`harbor` adalah modul satu file yang source package-nya disimpan langsung di
-repositori ini (`packages/float_utils/`, `packages/harbor/`); `rich` menunjuk ke
-repositori terpisah.
+Katalog menyediakan `float_utils`, `rich`, `harbor`, dan `sqlite`. Modul
+`float_utils`, `harbor`, dan `sqlite` adalah paket satu file yang source-nya
+disimpan langsung di repositori ini (`packages/`); `rich` menunjuk ke repositori
+terpisah. Paket `sqlite` membutuhkan interpreter C+ yang menyediakan driver
+bawaan `sqlite_native` serta runtime library SQLite (`libsqlite3`).

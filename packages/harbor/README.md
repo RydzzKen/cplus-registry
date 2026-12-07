@@ -138,11 +138,23 @@ Handlers run inside `try/catch`; an uncaught C+ error becomes
 | `app.route(method, path, handler)` | register any method |
 | `app.fallback(handler)` | handler for unmatched routes |
 | `app.static(urlPrefix, directory)` | mount a directory under a URL prefix; returns `true` on success |
-| `app.bind(port)` | create a server socket on `127.0.0.1`; returns fd |
+| `app.bind(port[, host])` | create a server socket; defaults to `127.0.0.1`; returns fd |
 | `app.bind_all(port)` | same, but on `0.0.0.0` |
 | `app.serve(server)` | accept loop for an existing server fd |
-| `app.listen(port)` | bind + print the URL + serve |
+| `app.listen(port[, host])` | bind + print the address + serve; defaults to `127.0.0.1` |
 | `app.listen_all(port)` | same, but on `0.0.0.0` |
+
+Pass `"0.0.0.0"` to listen on every IPv4 interface, including the LAN:
+
+```cplus
+app.static("/", "public")
+app.listen(8080, "0.0.0.0")
+```
+
+`0.0.0.0` is the bind address, not an address to open in a browser. Other
+devices should connect to the server computer's LAN IP, for example
+`http://192.168.1.20:8080/`. Binding all interfaces may expose the server beyond
+the local network depending on firewall and router settings.
 
 ### Static directory
 
