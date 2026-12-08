@@ -195,7 +195,10 @@ app.serve(server)
 
 ## Limits
 
-- One request at a time: the accept loop is single-threaded.
+- One connection at a time: the accept loop is single-threaded.
+- HTTP/1.1 keep-alive is supported (idle timeout 15 s, max 100 requests per
+  connection); `Connection: close` and HTTP/1.0 without `keep-alive` close the
+  socket after the response. Request pipelining is not supported.
 - IPv4 only; no TLS.
 - No middleware, cookies, or sessions yet.
 - Request bodies must use `Content-Length`; chunked transfer encoding is not

@@ -1,9 +1,10 @@
 # harbor.cp - a tiny HTTP server framework for C+ (external module)
 #
-# Requires the built-in `net` and `fs` modules. Single-threaded: one request
-# at a time. Static files are read with `fs.read`; `realpath` (from `shell`) is
-# only used to resolve symlinks and enforce the mount boundary, so this module
-# stays POSIX-only, like `net`.
+# Requires the built-in `net` and `fs` modules. Single-threaded: one connection
+# at a time, with HTTP/1.1 keep-alive (idle timeout 15 s, max 100 requests per
+# connection). Static files are read with `fs.read`; `realpath` (from `shell`)
+# is only used to resolve symlinks and enforce the mount boundary, so this
+# module stays POSIX-only, like `net`.
 #
 #   import "harbor"
 #   let app = harbor.new()
@@ -257,6 +258,8 @@ fn _read_request(c) {
 
   let method = first[0]
   let target = first[1]
+  let version = ""
+  if len(first) >= 3 { version = first[2] }
   let headers = {}
   let i = 1
   while i < len(lines) {
@@ -296,7 +299,29 @@ fn _read_request(c) {
   }
 
   return {"method": method, "path": path, "target": target, "query": query,
-          "headers": headers, "body": body, "params": {}}
+          "headers": headers, "body": body, "params": {}, "version": version}
+}
+
+# true kalau header bernilai daftar token (dipisah koma) memuat token tertentu
+fn _has_token(value, token) {
+  if value == nil or type(value) != "string" { return false }
+  let parts = _split(value, ",")
+  let i = 0
+  while i < len(parts) {
+    if _lower(_trim(parts[i])) == token { return true }
+    i = i + 1
+  }
+  return false
+}
+
+# HTTP/1.1 tetap hidup kecuali "Connection: close"; HTTP/1.0 hanya kalau
+# klien meminta "Connection: keep-alive".
+fn _wants_keep_alive(req) {
+  let conn = req.headers["connection"]
+  if _has_token(conn, "close") { return false }
+  if req["version"] == "HTTP/1.1" { return true }
+  if _has_token(conn, "keep-alive") { return true }
+  return false
 }
 
 # params dictionary kalau route cocok, nil kalau tidak
@@ -430,7 +455,7 @@ fn _reason(code) {
   return "OK"
 }
 
-fn _send(c, resp) {
+fn _send(c, resp, keep_alive = false) {
   let status = 200
   let headers = {}
   let body = ""
@@ -448,7 +473,11 @@ fn _send(c, resp) {
 
   let head = "HTTP/1.1 " + str(status) + " " + _reason(status) + "\r\n"
   head = head + "Content-Length: " + str(len(body)) + "\r\n"
-  head = head + "Connection: close\r\n"
+  if keep_alive {
+    head = head + "Connection: keep-alive\r\n"
+  } else {
+    head = head + "Connection: close\r\n"
+  }
   let names = keys(headers)
   let i = 0
   while i < len(names) {
@@ -490,14 +519,27 @@ fn _dispatch(app, req) {
 fn _serve(app, server) {
   while true {
     let c = net.accept(server)
-    net.timeout(c, 15000)
+    net.timeout(c, 15000)   # batas idle antar-request (keep-alive)
+    _serve_connection(app, c)
+    net.close(c)
+  }
+}
+
+# Layani satu koneksi; ulangi selama klien meminta keep-alive, maksimal 100
+# request. Request pertama yang gagal di-parse tetap dibalas 400 seperti dulu;
+# kegagalan pada request berikutnya (timeout/klien menutup) langsung ditutup.
+fn _serve_connection(app, c) {
+  let count = 0
+  while count < 100 {
     let req = _read_request(c)
     if req == nil {
-      _send(c, _status(400, "Bad Request"))
-    } else {
-      _send(c, _dispatch(app, req))
+      if count == 0 { _send(c, _status(400, "Bad Request")) }
+      return
     }
-    net.close(c)
+    count = count + 1
+    let keep_alive = count < 100 and _wants_keep_alive(req)
+    _send(c, _dispatch(app, req), keep_alive)
+    if not keep_alive { return }
   }
 }
 
