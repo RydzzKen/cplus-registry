@@ -1,7 +1,7 @@
 # harbor
 
 A tiny HTTP server framework for C+, written as an external module on top of
-the built-in `net`, `fs`, and `shell` modules.
+the built-in `net`, `fs`, `shell`, `time`, and `datetime` modules.
 
 ```cplus
 import "harbor"
@@ -164,12 +164,24 @@ Mount a directory to serve its files under a URL prefix:
 
 ```cplus
 app.static("/public", "public")
+app.static("/assets", "assets", 86400)
 ```
 
 Then `public/index.html` is served at `/public` and `/public/`, and
 `public/css/site.css` at `/public/css/site.css`. The mount only handles `GET`;
 explicit routes are checked first, and the most-specific matching static mount
 wins. Missing files return `404`.
+
+Static responses include `ETag`, `Last-Modified`, `Cache-Control`,
+`Accept-Ranges: bytes`, and `Content-Length`. The optional third argument is the
+`max-age` in seconds (default `3600`; `0` disables caching). An
+`If-None-Match` request with a matching ETag returns `304 Not Modified`.
+
+Single `Range: bytes=...` requests return `206 Partial Content` with
+`Content-Range`; unsatisfiable ranges return `416 Range Not Satisfiable`.
+Multi-range requests are ignored and receive the full `200` response. Files are
+still read with `fs.read`/`fs.read_range`, so binary files containing NUL bytes
+are not supported.
 
 The directory is resolved when mounted. Requested paths are URL-decoded and
 canonicalized before serving; paths and symlinks that resolve outside the
@@ -195,10 +207,12 @@ app.serve(server)
 
 ## Limits
 
-- One connection at a time: the accept loop is single-threaded.
+- Single-threaded event loop: many connections are served concurrently with
+  `net.select`, but only one request is processed at a time. A slow handler
+  delays other connections.
 - HTTP/1.1 keep-alive is supported (idle timeout 15 s, max 100 requests per
   connection); `Connection: close` and HTTP/1.0 without `keep-alive` close the
-  socket after the response. Request pipelining is not supported.
+  socket after the response. Buffered pipelined requests are handled in order.
 - IPv4 only; no TLS.
 - No middleware, cookies, or sessions yet.
 - Request bodies must use `Content-Length`; chunked transfer encoding is not

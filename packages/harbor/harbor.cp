@@ -1,8 +1,11 @@
 # harbor.cp - a tiny HTTP server framework for C+ (external module)
 #
-# Requires the built-in `net` and `fs` modules. Single-threaded: one connection
-# at a time, with HTTP/1.1 keep-alive (idle timeout 15 s, max 100 requests per
-# connection). Static files are read with `fs.read`; `realpath` (from `shell`)
+# Requires the built-in `net`, `fs`, `shell`, `time`, and `datetime` modules.
+# Single-threaded event loop: many connections are served concurrently with
+# `net.select`, one request at a time. HTTP/1.1 keep-alive has a 15 s idle
+# timeout and a 100-request cap. Static files are read with `fs.read` and
+# `fs.read_range`, served with ETag/Last-Modified/Cache-Control, conditional
+# requests (304), and single-range requests (206/416). `realpath` (from `shell`)
 # is only used to resolve symlinks and enforce the mount boundary, so this
 # module stays POSIX-only, like `net`.
 #
@@ -25,13 +28,16 @@
 # Helpers: harbor.json, harbor.text, harbor.html, harbor.html_file,
 #          harbor.file, harbor.status, harbor.redirect,
 #          harbor.redirect_code, harbor.not_found.
-# App methods also include app.static(url_prefix, directory) for confined
-# static file serving (GET only, with an index.html default).
+# App methods also include app.static(url_prefix, directory [, max_age]) for
+# confined static file serving (GET only, with an index.html default, caching
+# headers, and single-range requests).
 
 import "net"
 import "json"
 import "fs"
 import "shell"
+import "time"
+import "datetime"
 
 let _json_mod = json
 
@@ -239,17 +245,13 @@ fn _parse_query(qs) {
 
 # ---------------------------------------------------------------- request
 
-fn _read_request(c) {
-  let raw = ""
-  while true {
-    let chunk = net.read(c, 4096)
-    if chunk == nil { return nil }
-    raw = raw + chunk
-    if _index_of(raw, "\r\n\r\n") >= 0 { break }
+fn _parse_buffered(raw) {
+  let end = _index_of(raw, "\r\n\r\n")
+  if end < 0 {
     if len(raw) > 65536 { return nil }   # header terlalu besar
+    return {"more": true, "expect": false}
   }
 
-  let end = _index_of(raw, "\r\n\r\n")
   let head = substr(raw, 0, end)
   let rest = substr(raw, end + 4, len(raw) - end - 4)
   let lines = _split(head, "\r\n")
@@ -272,24 +274,19 @@ fn _read_request(c) {
     i = i + 1
   }
 
-  if headers["expect"] != nil and _lower(headers["expect"]) == "100-continue" {
-    net.write(c, "HTTP/1.1 100 Continue\r\n\r\n")
-  }
-
   let clen = 0
   if headers["content-length"] != nil {
     clen = int(headers["content-length"])
     if clen == nil or clen < 0 { clen = 0 }
   }
   if clen > 8388608 { return nil }   # body maksimal 8 MB
-  let body = rest
-  while len(body) < clen {
-    let chunk = net.read(c, 4096)
-    if chunk == nil { break }
-    body = body + chunk
+  if len(rest) < clen {
+    let expect = headers["expect"] != nil and _lower(headers["expect"]) == "100-continue"
+    return {"more": true, "expect": expect}
   }
-  if len(body) > clen { body = substr(body, 0, clen) }
 
+  let body = substr(rest, 0, clen)
+  let leftover = substr(rest, clen, len(rest) - clen)
   let path = target
   let query = {}
   let q = _index_of(target, "?")
@@ -298,8 +295,9 @@ fn _read_request(c) {
     query = _parse_query(substr(target, q + 1, len(target) - q - 1))
   }
 
-  return {"method": method, "path": path, "target": target, "query": query,
-          "headers": headers, "body": body, "params": {}, "version": version}
+  let req = {"method": method, "path": path, "target": target, "query": query,
+             "headers": headers, "body": body, "params": {}, "version": version}
+  return {"more": false, "req": req, "rest": leftover}
 }
 
 # true kalau header bernilai daftar token (dipisah koma) memuat token tertentu
@@ -387,7 +385,62 @@ fn _url_decode_path(s) {
   return out
 }
 
-fn _static_file(mount, relative) {
+fn _http_date(ts) {
+  return datetime.format_utc(ts, "%a, %d %b %Y %H:%M:%S GMT")
+}
+
+# ETag dari mtime + ukuran file: murah dan cukup sebagai validator statis.
+fn _etag_for(size, mtime) {
+  return "\"" + str(mtime) + "-" + str(size) + "\""
+}
+
+# If-None-Match: "*" atau daftar ETag dipisah koma (prefix weak W/ diabaikan).
+fn _etag_matches(header, etag) {
+  if header == nil or type(header) != "string" { return false }
+  let parts = _split(header, ",")
+  let i = 0
+  while i < len(parts) {
+    let v = _trim(parts[i])
+    if v == "*" { return true }
+    if len(v) > 2 and substr(v, 0, 2) == "W/" { v = substr(v, 2, len(v) - 2) }
+    if v == etag { return true }
+    i = i + 1
+  }
+  return false
+}
+
+# Satu rentang saja. Hasil:
+#   nil                       -> tidak ada / tidak didukung (balas 200 penuh)
+#   {"invalid": true}         -> tidak bisa dipenuhi (balas 416)
+#   {"start": n, "end": n}    -> potongan inklusif
+fn _parse_range(value, size) {
+  if value == nil or type(value) != "string" { return nil }
+  if len(value) < 6 or _lower(substr(value, 0, 6)) != "bytes=" { return nil }
+  let spec = _trim(substr(value, 6, len(value) - 6))
+  if _index_of(spec, ",") >= 0 { return nil }   # multi-range tidak didukung
+  let dash = _index_of(spec, "-")
+  if dash < 0 { return {"invalid": true} }
+  let start_s = _trim(substr(spec, 0, dash))
+  let end_s = _trim(substr(spec, dash + 1, len(spec) - dash - 1))
+  if size <= 0 { return {"invalid": true} }
+  if len(start_s) == 0 {
+    let n = int(end_s)
+    if n == nil or n <= 0 { return {"invalid": true} }
+    if n > size { n = size }
+    return {"start": size - n, "end": size - 1}
+  }
+  let start = int(start_s)
+  if start == nil or start < 0 or start >= size { return {"invalid": true} }
+  let last = size - 1
+  if len(end_s) > 0 {
+    let end = int(end_s)
+    if end == nil or end < start { return {"invalid": true} }
+    if end < last { last = end }
+  }
+  return {"start": start, "end": last}
+}
+
+fn _static_file(mount, relative, req) {
   if relative == "" { relative = "index.html" }
   let decoded = _url_decode_path(relative)
   if decoded == nil { return _status(400, "Bad Request") }
@@ -398,9 +451,39 @@ fn _static_file(mount, relative) {
     return _status(404, "Not Found")
   }
   if not _is_regular_file(path) { return _status(404, "Not Found") }
+
+  let size = fs.size(path)
+  let mtime = fs.mtime(path)
+  let etag = _etag_for(size, mtime)
+  let headers = {
+    "Content-Type": _mime(path),
+    "ETag": etag,
+    "Last-Modified": _http_date(mtime),
+    "Cache-Control": "public, max-age=" + str(mount.max_age),
+    "Accept-Ranges": "bytes"
+  }
+
+  # Klien sudah punya versi yang sama.
+  if _etag_matches(req.headers["if-none-match"], etag) {
+    return {"status": 304, "headers": headers, "body": ""}
+  }
+
+  let range = _parse_range(req.headers["range"], size)
+  if range != nil {
+    if range["invalid"] {
+      headers["Content-Range"] = "bytes */" + str(size)
+      return {"status": 416, "headers": headers, "body": ""}
+    }
+    let start = range["start"]
+    let end = range["end"]
+    let part = fs.read_range(path, start, end - start + 1)
+    headers["Content-Range"] = "bytes " + str(start) + "-" + str(end) + "/" + str(size)
+    return {"status": 206, "headers": headers, "body": part}
+  }
+
   let body = _read_file(path)
   if body == nil { return _status(404, "Not Found") }
-  return _response(200, {"Content-Type": _mime(path)}, body)
+  return {"status": 200, "headers": headers, "body": body}
 }
 
 fn _dispatch_static(app, req) {
@@ -420,7 +503,7 @@ fn _dispatch_static(app, req) {
     i = i + 1
   }
   if selected == nil { return nil }
-  return _static_file(selected, selected_relative)
+  return _static_file(selected, selected_relative, req)
 }
 
 # ---------------------------------------------------------------- response
@@ -431,6 +514,7 @@ fn _response(status, headers, body) {
 
 fn _reason(code) {
   if code == 200 { return "OK" }
+  if code == 206 { return "Partial Content" }
   if code == 201 { return "Created" }
   if code == 202 { return "Accepted" }
   if code == 204 { return "No Content" }
@@ -447,6 +531,7 @@ fn _reason(code) {
   if code == 405 { return "Method Not Allowed" }
   if code == 409 { return "Conflict" }
   if code == 418 { return "I'm a teapot" }
+  if code == 416 { return "Range Not Satisfiable" }
   if code == 422 { return "Unprocessable Entity" }
   if code == 429 { return "Too Many Requests" }
   if code == 500 { return "Internal Server Error" }
@@ -472,7 +557,11 @@ fn _send(c, resp, keep_alive = false) {
   }
 
   let head = "HTTP/1.1 " + str(status) + " " + _reason(status) + "\r\n"
-  head = head + "Content-Length: " + str(len(body)) + "\r\n"
+  # 304/204 tidak boleh membawa body; Content-Length juga dihilangkan untuk 304
+  # supaya tidak menyesatkan klien tentang ukuran representasi.
+  if status != 304 and status != 204 {
+    head = head + "Content-Length: " + str(len(body)) + "\r\n"
+  }
   if keep_alive {
     head = head + "Connection: keep-alive\r\n"
   } else {
@@ -516,30 +605,94 @@ fn _dispatch(app, req) {
   return _status(404, "Not Found")
 }
 
-fn _serve(app, server) {
+fn _list_has(list, value) {
+  let i = 0
+  while i < len(list) {
+    if list[i] == value { return true }
+    i = i + 1
+  }
+  return false
+}
+
+# Baca data yang tersedia untuk satu koneksi lalu proses semua request lengkap
+# di buffer. Tidak memblokir: bila request belum utuh, simpan buffer dan
+# tunggu event berikutnya dari net.select.
+fn _service_conn(app, conn) {
+  let chunk = net.read(conn.fd, 65536)
+  if chunk == nil {
+    net.close(conn.fd)
+    conn["open"] = false
+    return
+  }
+  conn["buf"] = conn["buf"] + chunk
   while true {
-    let c = net.accept(server)
-    net.timeout(c, 15000)   # batas idle antar-request (keep-alive)
-    _serve_connection(app, c)
-    net.close(c)
+    let parsed = _parse_buffered(conn.buf)
+    if parsed == nil {
+      _send(conn.fd, _status(400, "Bad Request"))
+      net.close(conn.fd)
+      conn["open"] = false
+      return
+    }
+    if parsed["more"] {
+      if parsed["expect"] and not conn["continued"] {
+        net.write(conn.fd, "HTTP/1.1 100 Continue\r\n\r\n")
+        conn["continued"] = true
+      }
+      return
+    }
+    conn["continued"] = false
+    let req = parsed["req"]
+    conn["buf"] = parsed["rest"]
+    conn["count"] = conn["count"] + 1
+    let keep_alive = conn["count"] < 100 and _wants_keep_alive(req)
+    _send(conn.fd, _dispatch(app, req), keep_alive)
+    if not keep_alive {
+      net.close(conn.fd)
+      conn["open"] = false
+      return
+    }
   }
 }
 
-# Layani satu koneksi; ulangi selama klien meminta keep-alive, maksimal 100
-# request. Request pertama yang gagal di-parse tetap dibalas 400 seperti dulu;
-# kegagalan pada request berikutnya (timeout/klien menutup) langsung ditutup.
-fn _serve_connection(app, c) {
-  let count = 0
-  while count < 100 {
-    let req = _read_request(c)
-    if req == nil {
-      if count == 0 { _send(c, _status(400, "Bad Request")) }
-      return
+# Event loop: tunggu server atau klien mana pun yang siap, lalu layani satu
+# langkah per koneksi. Ini memungkinkan banyak koneksi hidup bersamaan tanpa
+# thread; koneksi idle ditutup setelah 15 detik.
+fn _serve(app, server) {
+  let conns = []
+  while true {
+    let watch = [server]
+    let i = 0
+    while i < len(conns) {
+      push(watch, conns[i].fd)
+      i = i + 1
     }
-    count = count + 1
-    let keep_alive = count < 100 and _wants_keep_alive(req)
-    _send(c, _dispatch(app, req), keep_alive)
-    if not keep_alive { return }
+    let ready = net.select(watch, [], 500)
+    let can_read = ready["read"]
+
+    if _list_has(can_read, server) {
+      let c = net.accept(server)
+      net.timeout(c, 15000)
+      push(conns, {"fd": c, "buf": "", "last": time.clock(),
+                   "count": 0, "continued": false, "open": true})
+    }
+
+    let now = time.clock()
+    let kept = []
+    i = 0
+    while i < len(conns) {
+      let conn = conns[i]
+      if _list_has(can_read, conn.fd) {
+        conn["last"] = now
+        _service_conn(app, conn)
+        if conn["open"] { push(kept, conn) }
+      } else if now - conn["last"] > 15000 {
+        net.close(conn.fd)
+      } else {
+        push(kept, conn)
+      }
+      i = i + 1
+    }
+    conns = kept
   }
 }
 
@@ -609,9 +762,10 @@ fn new() {
   fn patch(path, handler) { route("PATCH", path, handler) }
   fn remove(path, handler) { route("DELETE", path, handler) }
   fn fallback(handler) { app["on_fallback"] = handler }
-  fn static(prefix, directory) {
+  fn static(prefix, directory, max_age = 3600) {
     if type(prefix) != "string" { return false }
     if type(directory) != "string" { return false }
+    if type(max_age) != "number" or max_age < 0 { return false }
     if len(prefix) == 0 { return false }
     if substr(prefix, 0, 1) != "/" { return false }
     if _index_of(prefix, "?") >= 0 { return false }
@@ -627,7 +781,7 @@ fn new() {
     }
     let root = _real_path(directory)
     if root == nil or not _is_directory(root) { return false }
-    push(app.statics, {"prefix": prefix, "root": root})
+    push(app.statics, {"prefix": prefix, "root": root, "max_age": max_age})
     return true
   }
 
