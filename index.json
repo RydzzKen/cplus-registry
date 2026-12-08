@@ -15,8 +15,8 @@
     },
     "harbor": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.2.1",
-      "commit": "e5aab4133983e01f8c5aa3da854471c5587d684d",
+      "version": "0.2.2",
+      "commit": "6170f4f7dc5ca851347607ae5046e50802430e9e",
       "entry": "packages/harbor/harbor.cp"
     },
     "sqlite": {
