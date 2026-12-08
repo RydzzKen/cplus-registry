@@ -1,8 +1,9 @@
 # harbor.cp - a tiny HTTP server framework for C+ (external module)
 #
-# Requires the built-in `net` module. Single-threaded: one request at a time.
-# File responses use the built-in `shell` module to read files (`cat`), so this
-# module is POSIX-only, like `net`.
+# Requires the built-in `net` and `fs` modules. Single-threaded: one request
+# at a time. Static files are read with `fs.read`; `realpath` (from `shell`) is
+# only used to resolve symlinks and enforce the mount boundary, so this module
+# stays POSIX-only, like `net`.
 #
 #   import "harbor"
 #   let app = harbor.new()
@@ -28,6 +29,7 @@
 
 import "net"
 import "json"
+import "fs"
 import "shell"
 
 let _json_mod = json
@@ -100,11 +102,13 @@ fn _shell_quote(s) {
   return out + "'"
 }
 
-# baca isi file lewat `cat`; nil kalau tidak bisa dibaca
+# baca isi file in-process; nil kalau tidak bisa dibaca
 fn _read_file(path) {
-  let r = shell.run("cat -- " + _shell_quote(path))
-  if not r.ok { return nil }
-  return r.out
+  try {
+    return fs.read(path)
+  } catch e {
+    return nil
+  }
 }
 
 fn _real_path(path) {
@@ -118,13 +122,11 @@ fn _real_path(path) {
 }
 
 fn _is_directory(path) {
-  let r = shell.run("test -d " + _shell_quote(path))
-  return r.ok
+  return fs.is_dir(path)
 }
 
 fn _is_regular_file(path) {
-  let r = shell.run("test -f " + _shell_quote(path))
-  return r.ok
+  return fs.is_file(path)
 }
 
 fn _within_directory(root, path) {

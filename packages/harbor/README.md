@@ -1,7 +1,7 @@
 # harbor
 
 A tiny HTTP server framework for C+, written as an external module on top of
-the built-in `net` and `shell` modules.
+the built-in `net`, `fs`, and `shell` modules.
 
 ```cplus
 import "harbor"
@@ -121,7 +121,9 @@ app.get("/style.css", fn(req) {
 
 File paths are relative to the server process working directory. Do not pass an
 untrusted request path straight into `html_file`/`file`: validate it and reject
-`..` segments first. Files are read with `cat`, so this part is POSIX-only.
+`..` segments first. Files are read in-process with `fs.read`; `realpath` (from
+`shell`) is used only for static mounts to resolve symlinks, so this part is
+POSIX-only.
 
 Handlers run inside `try/catch`; an uncaught C+ error becomes
 `500 Internal Server Error` instead of killing the server.
