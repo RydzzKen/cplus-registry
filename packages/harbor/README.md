@@ -3,6 +3,8 @@
 A tiny HTTP server framework for C+, written as an external module on top of
 the built-in `net`, `fs`, `shell`, `time`, and `datetime` modules.
 
+Requires C+ v0.4 or newer.
+
 ```cplus
 import "harbor"
 
@@ -179,9 +181,9 @@ Static responses include `ETag`, `Last-Modified`, `Cache-Control`,
 
 Single `Range: bytes=...` requests return `206 Partial Content` with
 `Content-Range`; unsatisfiable ranges return `416 Range Not Satisfiable`.
-Multi-range requests are ignored and receive the full `200` response. Files are
-still read with `fs.read`/`fs.read_range`, so binary files containing NUL bytes
-are not supported.
+Multi-range requests are ignored and receive the full `200` response. C+ strings
+preserve their byte length, so `harbor.file` and `app.static` can serve binary
+files, including files containing NUL bytes.
 
 The directory is resolved when mounted. Requested paths are URL-decoded and
 canonicalized before serving; paths and symlinks that resolve outside the
@@ -210,6 +212,10 @@ app.serve(server)
 - Single-threaded event loop: many connections are served concurrently with
   `net.select`, but only one request is processed at a time. A slow handler
   delays other connections.
+- C+ supports `async fn`/`await`, but Harbor currently expects handlers to return
+  a response immediately; do not register an `async fn` directly as a handler.
+  A regular handler may await a task, but the current request remains in
+  progress until that handler returns.
 - HTTP/1.1 keep-alive is supported (idle timeout 15 s, max 100 requests per
   connection); `Connection: close` and HTTP/1.0 without `keep-alive` close the
   socket after the response. Buffered pipelined requests are handled in order.
@@ -219,9 +225,9 @@ app.serve(server)
   supported. Bodies are capped at 8 MB, headers at 64 KB.
 - Header names are lower-cased on input. Response header names are written
   exactly as given.
-- `net.read`/`net.write` are byte-oriented, but C+ strings are NUL-terminated,
-  so `harbor.file`/`app.static` are for text files (HTML, CSS, JS, SVG, etc.);
-  binary files containing `\x00` are not supported.
+- Request and response bodies are byte-oriented C+ strings and may contain NUL
+  bytes. Paths, headers, and routing strings still follow their respective
+  text/HTTP constraints.
 - Logs printed from `listen` are line-buffered on a terminal, but may be fully
   buffered when stdout is redirected to a file.
 
