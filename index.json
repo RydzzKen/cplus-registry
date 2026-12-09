@@ -9,8 +9,8 @@
     },
     "rich": {
       "git": "https://github.com/FyzzX-999/cplus-rich.git",
-      "version": "0.4.0",
-      "commit": "2acc6baa54a865e5c21167bcb2616436c23430a5",
+      "version": "0.6.0",
+      "commit": "1478174b47c59e4c7062cd369f91274729794c4a",
       "entry": "rich.cp"
     },
     "harbor": {
