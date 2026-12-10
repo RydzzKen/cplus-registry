@@ -30,6 +30,12 @@
       "version": "1.0.0",
       "commit": "61ec708317763ae54e6f3cfe3dc0ca746393e7ad",
       "entry": "fmt.cp"
+    },
+    "jwt": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "a4c18ed0c7873268d702f45d38d89264c219aaae",
+      "entry": "packages/jwt/jwt.cp"
     }
   }
 }
