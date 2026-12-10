@@ -36,6 +36,12 @@
       "version": "0.1.0",
       "commit": "a4c18ed0c7873268d702f45d38d89264c219aaae",
       "entry": "packages/jwt/jwt.cp"
+    },
+    "socket": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "12fb5a053ec6c8bf582e4b74588a4192b7a0d273",
+      "entry": "packages/socket/socket.cp"
     }
   }
 }
