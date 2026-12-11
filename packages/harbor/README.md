@@ -3,7 +3,8 @@
 A tiny HTTP server framework for C+, written as an external module on top of
 the built-in `net`, `fs`, `shell`, `time`, and `datetime` modules.
 
-Requires C+ v0.4 or newer.
+Requires C+ v0.8 or newer, whose `net.select` releases the run token while
+waiting.
 
 ```cplus
 import "harbor"
@@ -128,7 +129,45 @@ untrusted request path straight into `html_file`/`file`: validate it and reject
 POSIX-only.
 
 Handlers run inside `try/catch`; an uncaught C+ error becomes
-`500 Internal Server Error` instead of killing the server.
+`500 Internal Server Error` instead of killing the server. This also applies
+when the error happens inside an `async fn` handler.
+
+## Async handlers
+
+Harbor accepts `async fn` handlers, and it awaits the returned task before
+building the response. A handler that waits on `fs`, `shell`, `http`, or
+`threading.sleep` releases the run token, so other connections keep being
+served while it waits:
+
+```cplus
+import "harbor"
+import "http"
+import "threading"
+
+let app = harbor.new()
+
+app.get("/", fn(req) {
+  return "Hello from C+"
+})
+
+app.get("/quote", async fn(req) {
+  let res = http.get("https://example.com/api/quote")
+  return harbor.json({"status": res.status_code, "body": res.text})
+})
+
+app.get("/slow", async fn(req) {
+  threading.sleep(500)        // other requests still get answered
+  return "finally"
+})
+
+app.listen(8080)
+```
+
+Requests are processed by a small pool of worker coroutines (currently 4).
+Up to four slow handlers can therefore wait at the same time; more requests
+queue in their worker and run as soon as it is free. Responses on a single
+keep-alive connection are still written in request order, and errors from an
+`async fn` become a normal `500` response.
 
 ## App API
 
@@ -209,13 +248,10 @@ app.serve(server)
 
 ## Limits
 
-- Single-threaded event loop: many connections are served concurrently with
-  `net.select`, but only one request is processed at a time. A slow handler
-  delays other connections.
-- C+ supports `async fn`/`await`, but Harbor currently expects handlers to return
-  a response immediately; do not register an `async fn` directly as a handler.
-  A regular handler may await a task, but the current request remains in
-  progress until that handler returns.
+- One event loop with a pool of 4 worker coroutines. At most four requests are
+  in progress at once; further requests wait in the worker queue. A handler that
+  never yields still delays the worker running it, but not the accept loop or
+  the other workers.
 - HTTP/1.1 keep-alive is supported (idle timeout 15 s, max 100 requests per
   connection); `Connection: close` and HTTP/1.0 without `keep-alive` close the
   socket after the response. Buffered pipelined requests are handled in order.

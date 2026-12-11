@@ -1,17 +1,26 @@
 # harbor.cp - a tiny HTTP server framework for C+ (external module)
 #
-# Requires the built-in `net`, `fs`, `shell`, `time`, and `datetime` modules.
-# Single-threaded event loop: many connections are served concurrently with
-# `net.select`, one request at a time. HTTP/1.1 keep-alive has a 15 s idle
-# timeout and a 100-request cap. Static files are read with `fs.read` and
-# `fs.read_range`, served with ETag/Last-Modified/Cache-Control, conditional
-# requests (304), and single-range requests (206/416). `realpath` (from `shell`)
-# is only used to resolve symlinks and enforce the mount boundary, so this
-# module stays POSIX-only, like `net`.
+# Requires the built-in `net`, `fs`, `shell`, `time`, and `datetime` modules,
+# plus a C+ build whose `net.select` releases the run token while waiting
+# (v0.8 or newer).
+# Event loop: many connections are served concurrently with `net.select`.
+# Every complete request is handed to a small pool of worker coroutines, so an
+# `async fn` handler, or a regular handler waiting on `fs`/`shell`/`http` work,
+# releases the run token and the event loop can keep serving other connections.
+# HTTP/1.1 keep-alive has a 15 s idle timeout and a 100-request cap. Static
+# files are read with `fs.read` and `fs.read_range`, served with
+# ETag/Last-Modified/Cache-Control, conditional requests (304), and
+# single-range requests (206/416). `realpath` (from `shell`) is only used to
+# resolve symlinks and enforce the mount boundary, so this module stays
+# POSIX-only, like `net`.
 #
 #   import "harbor"
 #   let app = harbor.new()
 #   app.get("/", fn(req) { return "Hello" })
+#   app.get("/slow", async fn(req) {
+#     let res = http.get("https://example.com/api")
+#     return harbor.json({"status": res.status_code})
+#   })
 #   app.listen(8080)
 #
 # Handler receives a request dictionary:
@@ -574,8 +583,18 @@ fn _send(c, resp, keep_alive = false) {
     i = i + 1
   }
   head = head + "\r\n"
+  # Kirim header dan body dalam satu write. Dua write kecil berturut-turut
+  # bisa tertahan Nagle menunggu delayed ACK (~40 ms) pada koneksi keep-alive.
+  if len(body) > 0 { head = head + body }
   net.write(c, head)
-  if len(body) > 0 { net.write(c, body) }
+}
+
+# Handler async fn mengembalikan task; await di sini supaya error dan hasilnya
+# diproses seperti handler biasa. await atas nilai non-task mengembalikan nilai
+# itu langsung.
+fn _handler_result(out) {
+  if type(out) == "task" { return await out }
+  return out
 }
 
 fn _dispatch(app, req) {
@@ -586,7 +605,7 @@ fn _dispatch(app, req) {
     if params != nil {
       req["params"] = params
       try {
-        return route.handler(req)
+        return _handler_result(route.handler(req))
       } catch e {
         return _status(500, "Internal Server Error: " + e)
       }
@@ -597,7 +616,7 @@ fn _dispatch(app, req) {
   if static_response != nil { return static_response }
   if app["on_fallback"] != nil {
     try {
-      return app["on_fallback"](req)
+      return _handler_result(app["on_fallback"](req))
     } catch e {
       return _status(500, "Internal Server Error: " + e)
     }
@@ -614,66 +633,181 @@ fn _list_has(list, value) {
   return false
 }
 
-# Baca data yang tersedia untuk satu koneksi lalu proses semua request lengkap
-# di buffer. Tidak memblokir: bila request belum utuh, simpan buffer dan
-# tunggu event berikutnya dari net.select.
-fn _service_conn(app, conn) {
-  let chunk = net.read(conn.fd, 65536)
-  if chunk == nil {
+# Selesaikan satu request di worker coroutine. Handler async atau handler yang
+# menunggu worker fs/http/shell melepas run token, sehingga event loop utama
+# tetap bisa melayani koneksi lain.
+fn _handle_request(app, conn, req, keep_alive) {
+  try {
+    let response = _dispatch(app, req)
+    if conn["open"] {
+      _send(conn.fd, response, keep_alive)
+    }
+    if not keep_alive {
+      net.close(conn.fd)
+      conn["open"] = false
+    }
+  } catch e {
+    if conn["open"] {
+      _send(conn.fd, _status(500, "Internal Server Error: " + e))
+      net.close(conn.fd)
+      conn["open"] = false
+    }
+  }
+  conn["last"] = time.clock()
+  conn["busy"] = false
+}
+
+# Worker coroutine dipakai ulang untuk banyak request. Ini menjaga jumlah
+# coroutine tetap terbatas saat server berjalan lama, tanpa polling: semua
+# worker menunggu di net.select pada socket bangunnya masing-masing, dan event
+# loop menulis satu byte ke socket itu saat ada job baru.
+let _REQUEST_WORKERS = 4
+let _SELECT_TIMEOUT_MS = 100
+let _WORKER_IDLE_MS = 5000
+
+# `wake` adalah ujung yang dibaca worker, `wake_tx` ujung yang ditulis event
+# loop, dan `done` ujung yang dipakai worker untuk membangunkan event loop
+# setelah request selesai. Satu byte per job/callback sudah cukup; byte
+# berlebih hanya membuat satu putaran select tambahan dan tidak berbahaya.
+fn _new_worker(wake, wake_tx, done) {
+  return {"items": [], "head": 0, "active": 0, "wake": wake,
+          "wake_tx": wake_tx, "done": done}
+}
+
+fn _worker_loop(worker) {
+  while true {
+    if worker["head"] >= len(worker["items"]) {
+      net.select([worker["wake"]], [], _WORKER_IDLE_MS)
+      net.read(worker["wake"], 4096)
+      continue
+    }
+    let job = worker["items"][worker["head"]]
+    worker["items"][worker["head"]] = nil
+    worker["head"] = worker["head"] + 1
+    if worker["head"] >= 256 and worker["head"] * 2 >= len(worker["items"]) {
+      let rest = []
+      let i = worker["head"]
+      while i < len(worker["items"]) {
+        push(rest, worker["items"][i])
+        i = i + 1
+      }
+      worker["items"] = rest
+      worker["head"] = 0
+    }
+    _handle_request(job["app"], job["conn"], job["req"], job["keep_alive"])
+    worker["active"] = worker["active"] - 1
+    # Bangunkan event loop supaya koneksi ini bisa lanjut ke request berikutnya
+    # (keep-alive/pipelining) tanpa menunggu timeout select.
+    net.write(worker["done"], "x")
+  }
+}
+
+# Hanya event loop yang menambah job; setiap worker hanya mengambil dari
+# antreannya sendiri, jadi tidak perlu lock. `active` menghitung job yang
+# sedang diproses juga, supaya request baru tidak menumpuk di worker yang
+# masih sibuk (yang bisa menyebabkan deadlock pada handler yang saling tunggu).
+fn _enqueue(workers, app, conn, req, keep_alive) {
+  let best = 0
+  let best_load = workers[0]["active"]
+  let i = 1
+  while i < len(workers) {
+    if workers[i]["active"] < best_load {
+      best = i
+      best_load = workers[i]["active"]
+    }
+    i = i + 1
+  }
+  let job = {"app": app, "conn": conn, "req": req, "keep_alive": keep_alive}
+  workers[best]["active"] = workers[best]["active"] + 1
+  push(workers[best]["items"], job)
+  net.write(workers[best]["wake_tx"], "x")
+}
+
+# Baca data yang tersedia untuk satu koneksi, lalu mulai satu request lengkap.
+# Request berikutnya menunggu sampai handler sebelumnya selesai agar respons
+# keep-alive tetap berurutan. Tidak memblokir: request yang belum utuh disimpan
+# di buffer dan diproses saat data berikutnya tiba.
+fn _service_conn(app, conn, workers, readable) {
+  if readable {
+    let chunk = net.read(conn.fd, 65536)
+    if chunk == nil {
+      net.close(conn.fd)
+      conn["open"] = false
+      return
+    }
+    conn["buf"] = conn["buf"] + chunk
+  }
+  if conn["busy"] { return }
+
+  let parsed = _parse_buffered(conn.buf)
+  if parsed == nil {
+    _send(conn.fd, _status(400, "Bad Request"))
     net.close(conn.fd)
     conn["open"] = false
     return
   }
-  conn["buf"] = conn["buf"] + chunk
-  while true {
-    let parsed = _parse_buffered(conn.buf)
-    if parsed == nil {
-      _send(conn.fd, _status(400, "Bad Request"))
-      net.close(conn.fd)
-      conn["open"] = false
-      return
+  if parsed["more"] {
+    if parsed["expect"] and not conn["continued"] {
+      net.write(conn.fd, "HTTP/1.1 100 Continue\r\n\r\n")
+      conn["continued"] = true
     }
-    if parsed["more"] {
-      if parsed["expect"] and not conn["continued"] {
-        net.write(conn.fd, "HTTP/1.1 100 Continue\r\n\r\n")
-        conn["continued"] = true
-      }
-      return
-    }
-    conn["continued"] = false
-    let req = parsed["req"]
-    conn["buf"] = parsed["rest"]
-    conn["count"] = conn["count"] + 1
-    let keep_alive = conn["count"] < 100 and _wants_keep_alive(req)
-    _send(conn.fd, _dispatch(app, req), keep_alive)
-    if not keep_alive {
-      net.close(conn.fd)
-      conn["open"] = false
-      return
-    }
+    return
   }
+  conn["continued"] = false
+  let req = parsed["req"]
+  conn["buf"] = parsed["rest"]
+  conn["count"] = conn["count"] + 1
+  let keep_alive = conn["count"] < 100 and _wants_keep_alive(req)
+  conn["busy"] = true
+  _enqueue(workers, app, conn, req, keep_alive)
 }
 
 # Event loop: tunggu server atau klien mana pun yang siap, lalu layani satu
-# langkah per koneksi. Ini memungkinkan banyak koneksi hidup bersamaan tanpa
-# thread; koneksi idle ditutup setelah 15 detik.
+# langkah per koneksi. Request berjalan di worker coroutine, jadi handler
+# lambat tidak menahan koneksi lain. Koneksi idle ditutup setelah 15 detik;
+# koneksi yang sedang memproses request tidak di-timeout. `net.select` melepas
+# run token, jadi worker tetap bisa menyelesaikan request selama event loop
+# menunggu di sini.
 fn _serve(app, server) {
+  let wake_server = net.listen(0, "127.0.0.1")
+  let wake_port = net.port(wake_server)
+  let main_done_tx = net.connect("127.0.0.1", wake_port)
+  let main_done_rx = net.accept(wake_server)
+  let workers = []
+  let w = 0
+  while w < _REQUEST_WORKERS {
+    let wake_tx = net.connect("127.0.0.1", wake_port)
+    let wake_rx = net.accept(wake_server)
+    let worker = _new_worker(wake_rx, wake_tx, main_done_tx)
+    push(workers, worker)
+    spawn(_worker_loop, worker)
+    w = w + 1
+  }
+  net.close(wake_server)
+
   let conns = []
   while true {
-    let watch = [server]
+    # Koneksi yang sedang diproses sengaja tidak ikut di-select. Kalau fd-nya
+    # ikut di-select, close() dari worker menunggu select selesai, sehingga FIN
+    # baru terkirim sampai timeout (~10 ms) dan klien menunggu EOF lebih lama.
+    let watch = [server, main_done_rx]
     let i = 0
     while i < len(conns) {
-      push(watch, conns[i].fd)
+      if conns[i]["open"] and not conns[i]["busy"] { push(watch, conns[i].fd) }
       i = i + 1
     }
-    let ready = net.select(watch, [], 500)
+    let ready = net.select(watch, [], _SELECT_TIMEOUT_MS)
     let can_read = ready["read"]
+    if _list_has(can_read, main_done_rx) {
+      net.read(main_done_rx, 4096)
+    }
 
     if _list_has(can_read, server) {
       let c = net.accept(server)
       net.timeout(c, 15000)
       push(conns, {"fd": c, "buf": "", "last": time.clock(),
-                   "count": 0, "continued": false, "open": true})
+                   "count": 0, "continued": false, "open": true,
+                   "busy": false})
     }
 
     let now = time.clock()
@@ -681,14 +815,20 @@ fn _serve(app, server) {
     i = 0
     while i < len(conns) {
       let conn = conns[i]
-      if _list_has(can_read, conn.fd) {
-        conn["last"] = now
-        _service_conn(app, conn)
-        if conn["open"] { push(kept, conn) }
-      } else if now - conn["last"] > 15000 {
-        net.close(conn.fd)
-      } else {
-        push(kept, conn)
+      let readable = _list_has(can_read, conn.fd)
+      if conn["open"] {
+        if conn["busy"] {
+          push(kept, conn)
+        } else if readable or len(conn["buf"]) > 0 {
+          conn["last"] = now
+          _service_conn(app, conn, workers, readable)
+          if conn["open"] { push(kept, conn) }
+        } else if now - conn["last"] > 15000 {
+          net.close(conn.fd)
+          conn["open"] = false
+        } else {
+          push(kept, conn)
+        }
       }
       i = i + 1
     }

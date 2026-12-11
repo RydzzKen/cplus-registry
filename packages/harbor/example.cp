@@ -8,8 +8,10 @@
 #   curl http://127.0.0.1:8080/hello/budi
 #   curl 'http://127.0.0.1:8080/api/greet?name=budi'
 #   curl -X POST --data 'halo' http://127.0.0.1:8080/echo
+#   curl http://127.0.0.1:8080/slow
 
 import "harbor"
+import "threading"
 
 let app = harbor.new()
 
@@ -33,6 +35,12 @@ app.post("/echo", fn(req) {
 
 app.get("/old", fn(req) {
   return harbor.redirect("/hello/dunia")
+})
+
+# Handler async: sleep melepas run token, jadi request lain tetap dilayani.
+app.get("/slow", async fn(req) {
+  threading.sleep(1000)
+  return "slow response finished"
 })
 
 app.fallback(fn(req) {
