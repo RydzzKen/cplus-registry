@@ -48,6 +48,12 @@
       "version": "0.1.0",
       "commit": "1e27d9ee3834e3ded5b6a1c7cac963ae83c0106c",
       "entry": "packages/supervisor/supervisor.cp"
+    },
+    "compression": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "5d8e869b282c48d7da98921443a25672ba76e698",
+      "entry": "packages/compression/compression.cp"
     }
   }
 }
