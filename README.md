@@ -17,7 +17,8 @@ yang menjadi entry point:
       "git": "https://github.com/pemilik/nama-modul.git",
       "version": "1.0.0",
       "commit": "0123456789abcdef0123456789abcdef01234567",
-      "entry": "nama_modul.cp"
+      "entry": "nama_modul.cp",
+      "app": true
     }
   }
 }
@@ -29,6 +30,13 @@ modul. Nama modul harus identifier C+: diawali huruf atau `_`, lalu boleh
 berisi huruf, angka, dan `_`. MVP installer hanya memasang file entry `.cp`
 tunggal; file pendamping belum disalin.
 
+Field opsional `"app": true` menandai paket sebagai aplikasi CLI. Selain
+memasang modul, `cplus install` membuat launcher executable di
+`~/.local/bin/<nama>` yang menjalankan `import "<nama>"`. Update me-refresh
+launcher, dan uninstall hanya menghapus launcher yang masih ditandai
+`# cplus-app-launcher: <nama>`. Paket app tetap harus berupa satu file `.cp`
+yang membaca argumen lewat `argc()`/`arg(i)`.
+
 ## Menambahkan modul
 
 1. Tinjau kode dan lisensi repositori modul.
@@ -38,8 +46,11 @@ tunggal; file pendamping belum disalin.
 Modul menjalankan kode saat diimpor, jadi katalog hanya boleh memuat modul yang
 telah ditinjau.
 
-Katalog menyediakan `float_utils`, `rich`, `harbor`, `sqlite`, `jwt`, `socket`,
-`supervisor`, `compression`, dan `telegraf`. Sebagian besar adalah paket satu
+Katalog menyediakan `bytemark`, `float_utils`, `rich`, `harbor`, `sqlite`,
+`jwt`, `socket`, `supervisor`, `compression`, dan `telegraf`.
+`bytemark` adalah paket app: install membuat command `bytemark` untuk
+menyisipkan, membaca, mencari, dan menghapus metadata pada file tanpa mengubah
+byte aslinya. Sebagian besar adalah paket satu
 file yang source-nya disimpan langsung di repositori ini (`packages/`); `rich`
 dan `fmt` menunjuk ke repositori terpisah. Paket `sqlite` membutuhkan
 interpreter C+ yang menyediakan driver bawaan `sqlite_native` serta runtime

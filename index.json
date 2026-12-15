@@ -1,6 +1,13 @@
 {
   "schema_version": 1,
   "modules": {
+    "bytemark": {
+      "git": "https://github.com/RydzzKen/bytemark.git",
+      "version": "1.1.0",
+      "commit": "8420871acf00eb118a1caabef83898185fdf9f93",
+      "entry": "bytemark.cp",
+      "app": true
+    },
     "float_utils": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
       "version": "1.0.1",
