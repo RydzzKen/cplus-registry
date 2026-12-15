@@ -20,6 +20,8 @@ fn check(name, condition) {
 
 check("constants", socket.AF_INET == 2 and socket.SOCK_STREAM == 1)
 check("constants udp", socket.SOCK_DGRAM == 2 and socket.SHUT_WR == 1)
+check("constant raw", socket.SOCK_RAW == 3)
+check("tls_available is boolean", type(socket.tls_available()) == "boolean")
 check("last_error starts empty", socket.last_error() == "")
 
 # --- TCP echo, sequential -------------------------------------------------
@@ -122,7 +124,13 @@ check("refused message", socket.last_error() == "connect failed: connection_refu
 check("bad family", socket.socket(999, socket.SOCK_STREAM) == nil)
 check("bad family message", socket.last_error() == "unsupported address family (only AF_INET)")
 check("bad socktype", socket.socket(socket.AF_INET, 999) == nil)
-check("bad socktype message", socket.last_error() == "unsupported socket type (only SOCK_STREAM and SOCK_DGRAM)")
+check("bad socktype message", socket.last_error() == "unsupported socket type (only SOCK_STREAM, SOCK_DGRAM, and SOCK_RAW)")
+
+let raw = socket.socket(socket.AF_INET, socket.SOCK_RAW, 1)
+check("raw socket created or denied", raw == nil or raw.fileno() >= 0)
+if raw != nil { raw.close() }
+check("raw protocol range", socket.socket(socket.AF_INET, socket.SOCK_RAW, 300) == nil)
+check("raw protocol message", socket.last_error() == "socket protocol must be between 0 and 255")
 
 let s = socket.socket()
 check("addr not array", s.connect("127.0.0.1") == nil)
@@ -140,7 +148,11 @@ check("negative timeout", s.settimeout(-1) == nil)
 check("negative timeout message", socket.last_error() == "timeout must be non-negative")
 check("bad shutdown", s.shutdown(9) == nil)
 check("bad shutdown message", socket.last_error() == "shutdown how must be 0 (SHUT_RD), 1 (SHUT_WR), or 2 (SHUT_RDWR)")
+check("tls_wrap bad options", s.tls_wrap(5) == nil)
+check("tls_wrap options message", socket.last_error() == "tls_wrap options must be a dictionary")
 s.close()
+check("connect_tls bad options", socket.connect_tls(["127.0.0.1", 1], 5) == nil)
+check("connect_tls options message", socket.last_error() == "connect_tls options must be a dictionary")
 
 # --- fromfd ---------------------------------------------------------------
 let raw_fd = net.socket(2, 1)

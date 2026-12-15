@@ -19,6 +19,7 @@ let _last_error = ""
 let AF_INET = 2
 let SOCK_STREAM = 1
 let SOCK_DGRAM = 2
+let SOCK_RAW = 3
 let SOL_SOCKET = 1
 let SO_REUSEADDR = 2
 let SHUT_RD = 0
@@ -265,6 +266,45 @@ fn _wrap(fd) {
     return res
   }
 
+  fn tls_wrap(options = {}) {
+    _last_error = ""
+    if is_closed() { return nil }
+    if type(options) != "dictionary" {
+      return _fail("tls_wrap options must be a dictionary")
+    }
+    let r = net.tls_wrap(state["fd"], options)
+    if r == nil {
+      let detail = net.tls_last_error()
+      if detail != "" {
+        return _fail("tls_wrap failed: " + net.last_error() + ": " + detail)
+      }
+      return net_fail("tls_wrap")
+    }
+    return true
+  }
+
+  fn tls_peer_cert() {
+    _last_error = ""
+    if is_closed() { return nil }
+    let cert = net.tls_peer_cert(state["fd"])
+    if cert == nil {
+      let detail = net.tls_last_error()
+      if detail != "" {
+        return _fail("tls_peer_cert failed: " + net.last_error() + ": " + detail)
+      }
+      return net_fail("tls_peer_cert")
+    }
+    return cert
+  }
+
+  fn tls_info() {
+    _last_error = ""
+    if is_closed() { return nil }
+    let info = net.tls_info(state["fd"])
+    if info == nil { return net_fail("tls_info") }
+    return info
+  }
+
   obj["connect"] = connect
   obj["bind"] = bind
   obj["listen"] = listen
@@ -282,23 +322,59 @@ fn _wrap(fd) {
   obj["fileno"] = fileno
   obj["getsockname"] = getsockname
   obj["getpeername"] = getpeername
+  obj["tls_wrap"] = tls_wrap
+  obj["tls_peer_cert"] = tls_peer_cert
+  obj["tls_info"] = tls_info
   return obj
 }
 
-fn socket(family = AF_INET, socktype = SOCK_STREAM) {
+fn socket(family = AF_INET, socktype = SOCK_STREAM, protocol = 0) {
   _last_error = ""
   if not _is_number(family) { return _fail("socket family must be a number") }
   if not _is_number(socktype) { return _fail("socket type must be a number") }
+  if not _is_number(protocol) { return _fail("socket protocol must be a number") }
   if int(family) != AF_INET {
     return _fail("unsupported address family (only AF_INET)")
   }
   let t = int(socktype)
-  if t != SOCK_STREAM and t != SOCK_DGRAM {
-    return _fail("unsupported socket type (only SOCK_STREAM and SOCK_DGRAM)")
+  if t != SOCK_STREAM and t != SOCK_DGRAM and t != SOCK_RAW {
+    return _fail("unsupported socket type (only SOCK_STREAM, SOCK_DGRAM, and SOCK_RAW)")
   }
-  let fd = net.socket(AF_INET, t)
+  let p = int(protocol)
+  if p < 0 or p > 255 {
+    return _fail("socket protocol must be between 0 and 255")
+  }
+  let fd = net.socket(AF_INET, t, p)
   if fd == nil { return _fail("socket creation failed: " + net.last_error()) }
   return _wrap(fd)
+}
+
+fn tls_available() {
+  return net.tls_available()
+}
+
+fn connect_tls(addr, options = {}) {
+  _last_error = ""
+  let a = _check_addr(addr)
+  if a == nil { return nil }
+  if type(options) != "dictionary" {
+    return _fail("connect_tls options must be a dictionary")
+  }
+  let s = socket(AF_INET, SOCK_STREAM)
+  if s == nil { return nil }
+  if s.connect(a) == nil {
+    let e = _last_error
+    s.close()
+    _last_error = e
+    return nil
+  }
+  if s.tls_wrap(options) == nil {
+    let e = _last_error
+    s.close()
+    _last_error = e
+    return nil
+  }
+  return s
 }
 
 fn create_connection(addr, timeout = nil) {

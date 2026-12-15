@@ -4,11 +4,11 @@ Modul socket TCP/UDP untuk C+ dengan gaya Python, sebagai modul external
 (satu file `socket.cp`) di atas primitif tingkat-fd bawaan `net`
 (`net.socket`, `net.bind`, `net.connect_fd`, `net.sendto`, dst.).
 
-> **Syarat:** interpreter C+ yang sudah punya primitif fd-level baru di modul
-> `net` (`net.socket(family, type)`, `net.bind`, `net.listen_fd`,
+> **Syarat:** interpreter C+ 1.6+ dengan primitif fd-level di modul `net`
+> (`net.socket(family, type [, protocol])`, `net.bind`, `net.listen_fd`,
 > `net.connect_fd`, `net.accept_addr`, `net.sendto`, `net.recvfrom`,
-> `net.getsockname`, `net.getpeername`, `net.shutdown`). Primitif ini masuk
-> di commit `9429b42` repo C+ (lihat `[Unreleased]` di CHANGELOG).
+> `net.getsockname`, `net.getpeername`, `net.shutdown`). TLS membutuhkan build
+> C+ dengan OpenSSL `libssl`; cek lewat `socket.tls_available()`.
 
 ## Install
 
@@ -22,6 +22,7 @@ cplus install socket
 |---|---|
 | `socket.socket(socket.AF_INET, socket.SOCK_STREAM)` | `socket.socket(socket.AF_INET, socket.SOCK_STREAM)` |
 | `socket.socket(socket.AF_INET, socket.SOCK_DGRAM)` | `socket.socket(socket.AF_INET, socket.SOCK_DGRAM)` |
+| `socket.socket(socket.AF_INET, socket.SOCK_RAW, proto)` | `socket.socket(socket.AF_INET, socket.SOCK_RAW, proto)` |
 | `s.connect(("host", port))` | `s.connect(["host", port])` |
 | `s.bind(("host", port))` | `s.bind(["host", port])` |
 | `s.listen()` | `s.listen()` / `s.listen(backlog)` |
@@ -36,6 +37,7 @@ cplus install socket
 | `s.close()` / `s.fileno()` | `s.close()` / `s.fileno()` |
 | `s.getsockname()` / `s.getpeername()` | `s.getsockname()` / `s.getpeername()` |
 | `socket.create_connection((host, port), timeout=...)` | `socket.create_connection([host, port], timeout)` |
+| TLS client (`ssl` + `wrap_socket`) | `socket.connect_tls([host, port], options)` atau `s.tls_wrap(options)` |
 
 Perbedaan yang disengaja:
 
@@ -49,7 +51,9 @@ Perbedaan yang disengaja:
   `settimeout(0)` = non-blocking; `settimeout(5)` = batas 5 detik.
   Timeout yang dipasang **sebelum** `connect` juga berlaku untuk connect.
 - Hanya IPv4 (`AF_INET`). Konstanta mengikuti nilai POSIX/Linux:
-  `AF_INET`=2, `SOCK_STREAM`=1, `SOCK_DGRAM`=2.
+  `AF_INET`=2, `SOCK_STREAM`=1, `SOCK_DGRAM`=2, `SOCK_RAW`=3.
+- `SOCK_RAW` mengikuti izin OS: tanpa `CAP_NET_RAW`/root, `socket()` mengembalikan
+  `nil` dan `socket.last_error()` berisi `"socket creation failed: error"`.
 
 ## Contoh
 
@@ -103,11 +107,21 @@ server.close()
 
 ## API
 
-### `socket.socket([family[, type]])`
+### `socket.socket([family[, type[, protocol]]])`
 
-Membuat socket. Default `AF_INET` + `SOCK_STREAM`. type boleh
-`SOCK_STREAM` (TCP) atau `SOCK_DGRAM` (UDP). Mengembalikan objek socket,
-atau `nil` bila tidak didukung/gagal.
+Membuat socket. Default `AF_INET` + `SOCK_STREAM` + protocol `0`. type boleh
+`SOCK_STREAM` (TCP), `SOCK_DGRAM` (UDP), atau `SOCK_RAW` (mis. protocol `1`
+untuk ICMP). Mengembalikan objek socket, atau `nil` bila tidak didukung/gagal.
+
+### `socket.tls_available()`
+
+`true` bila interpreter dibangun dengan OpenSSL `libssl`.
+
+### `socket.connect_tls([host, port][, options])`
+
+Membuat socket TCP, connect, lalu handshake TLS client. Opsi sama dengan
+`net.tls_wrap` (lihat di bawah). Mengembalikan objek socket yang sudah
+terenkripsi, atau `nil` (socket otomatis ditutup).
 
 ### `socket.create_connection([host, port][, timeout])`
 
@@ -139,14 +153,17 @@ Membungkus fd `net` yang sudah ada menjadi objek socket.
 | `s.close()` | Tutup; idempoten (aman dipanggil dua kali) |
 | `s.fileno()` | Nomor fd; `-1` setelah ditutup |
 | `s.getsockname()` / `s.getpeername()` | `[host, port]` |
+| `s.tls_wrap([options])` | Bungkus socket dengan TLS; `true`/`nil` |
+| `s.tls_peer_cert()` | Dictionary sertifikat peer, atau `nil` |
+| `s.tls_info()` | Dictionary sesi TLS (`protocol`, `cipher`, `alpn`, ...) |
 
 Semua metode (kecuali `close`/`fileno`) mengembalikan `nil` dengan
 `socket.last_error()` terisi bila socket sudah ditutup atau argumen salah.
 
 ### Konstanta module
 
-`AF_INET`, `SOCK_STREAM`, `SOCK_DGRAM`, `SOL_SOCKET`, `SO_REUSEADDR`,
-`SHUT_RD`, `SHUT_WR`, `SHUT_RDWR`.
+`AF_INET`, `SOCK_STREAM`, `SOCK_DGRAM`, `SOCK_RAW`, `SOL_SOCKET`,
+`SO_REUSEADDR`, `SHUT_RD`, `SHUT_WR`, `SHUT_RDWR`.
 
 ## Catatan
 
@@ -154,9 +171,38 @@ Semua metode (kecuali `close`/`fileno`) mengembalikan `nil` dengan
   bisa dikirim dengan `sendall` dan diterima dengan `recv`.
 - `close()` dua kali tidak error. Tapi hati-hati memakai objek lama yang
   nomor fd-nya sudah dipakai ulang OS untuk socket lain.
-- Tidak ada TLS. Untuk HTTPS tetap pakai modul `http` bawaan (curl).
 
-## Batasan v0.1.0
+## TLS
+
+`tls_wrap` mengubah socket yang sudah terhubung menjadi socket TLS; setelah itu
+`send`, `sendall`, `recv`, dan `close` otomatis memakai TLS. Opsi yang dikenali:
+`server`, `verify`, `server_name`, `ca_file`, `ca_path`, `cert_file`, `key_file`,
+`min_version`, `max_version`, `ciphers`, `ciphersuites`, `alpn`, dan `timeout`
+(milidetik; `-1` = tanpa batas). Client memverifikasi sertifikat dan hostname
+secara default; mode server (`{"server": true}`) wajib `cert_file` + `key_file`.
+
+```cplus
+import "socket"
+
+let s = socket.connect_tls(["example.com", 443], {
+  "server_name": "example.com",
+  "alpn": ["http/1.1"]
+})
+if s == nil {
+  print("gagal:", socket.last_error())
+} else {
+  s.sendall("GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n")
+  print(s.recv(65536))
+  let info = s.tls_info()
+  print(info["protocol"], info["cipher"])
+  s.close()
+}
+```
+
+Server TLS: `accept()` seperti biasa, lalu panggil `conn.tls_wrap({"server": true,
+"cert_file": "cert.pem", "key_file": "key.pem"})` sebelum `recv`.
+
+## Batasan v0.2.0
 
 - Hanya IPv4 (`AF_INET`); belum ada IPv6.
 - Belum ada `setsockopt`/`getsockopt`, `connect_ex`, `dup`, atau
@@ -164,6 +210,8 @@ Semua metode (kecuali `close`/`fileno`) mengembalikan `nil` dengan
 - `settimeout(0)` lalu `connect` berperilaku seperti connect non-blocking
   dengan budget 0 — umumnya langsung `nil` ("timeout") kecuali connect
   selesai seketika.
+- TLS membutuhkan core C+ yang dibangun dengan `libssl`; tanpa itu
+  `tls_available()` bernilai `false` dan operasi TLS melaporkan error.
 
 ## Test
 
