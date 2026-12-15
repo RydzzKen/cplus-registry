@@ -4,7 +4,7 @@
     "bytemark": {
       "git": "https://github.com/RydzzKen/bytemark.git",
       "version": "1.1.0",
-      "commit": "8420871acf00eb118a1caabef83898185fdf9f93",
+      "commit": "f37affe8ff268221d1b8aad10a02c9abb7871df3",
       "entry": "bytemark.cp",
       "app": true
     },
