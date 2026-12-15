@@ -39,8 +39,8 @@
     },
     "socket": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
-      "commit": "12fb5a053ec6c8bf582e4b74588a4192b7a0d273",
+      "version": "0.2.0",
+      "commit": "a4c56e0fdcc1a71df597483d9d56696c7781d1eb",
       "entry": "packages/socket/socket.cp"
     },
     "supervisor": {
