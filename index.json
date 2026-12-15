@@ -1,72 +1,72 @@
 {
-  "schema_version": 1,
-  "modules": {
-    "bytemark": {
-      "git": "https://github.com/RydzzKen/bytemark.git",
-      "version": "1.1.0",
-      "commit": "f37affe8ff268221d1b8aad10a02c9abb7871df3",
-      "entry": "bytemark.cp",
-      "app": true
-    },
-    "float_utils": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "1.0.1",
-      "commit": "63746b0f69a42938aff05c9334e9cce17619de52",
-      "entry": "packages/float_utils/float_utils.cp"
-    },
-    "rich": {
-      "git": "https://github.com/FyzzX-999/cplus-rich.git",
-      "version": "0.6.0",
-      "commit": "1478174b47c59e4c7062cd369f91274729794c4a",
-      "entry": "rich.cp"
-    },
-    "harbor": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.3.0",
-      "commit": "e1ff298cf142e82487b57967b7e7680f7bd72c86",
-      "entry": "packages/harbor/harbor.cp"
-    },
-    "sqlite": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
-      "commit": "e5aab4133983e01f8c5aa3da854471c5587d684d",
-      "entry": "packages/sqlite/sqlite.cp"
-    },
-    "fmt": {
-      "git": "https://github.com/FyzzX-999/cplus-fmt.git",
-      "version": "1.0.0",
-      "commit": "61ec708317763ae54e6f3cfe3dc0ca746393e7ad",
-      "entry": "fmt.cp"
-    },
-    "jwt": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
-      "commit": "a4c18ed0c7873268d702f45d38d89264c219aaae",
-      "entry": "packages/jwt/jwt.cp"
-    },
-    "socket": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.2.0",
-      "commit": "a4c56e0fdcc1a71df597483d9d56696c7781d1eb",
-      "entry": "packages/socket/socket.cp"
-    },
-    "supervisor": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
-      "commit": "1e27d9ee3834e3ded5b6a1c7cac963ae83c0106c",
-      "entry": "packages/supervisor/supervisor.cp"
-    },
-    "compression": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
-      "commit": "5d8e869b282c48d7da98921443a25672ba76e698",
-      "entry": "packages/compression/compression.cp"
-    },
-    "telegraf": {
-      "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
-      "commit": "00ccee1e906a9dc80730f2c6e9a2fcc834520e21",
-      "entry": "packages/telegraf/telegraf.cp"
+    "schema_version": 1,
+    "modules": {
+        "bytemark": {
+            "git": "https://github.com/RydzzKen/bytemark.git",
+            "version": "1.2.0",
+            "commit": "5ef07898e3886842509e94dbd7a1a039ae558900",
+            "entry": "bytemark.cp",
+            "app": true
+        },
+        "float_utils": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "1.0.1",
+            "commit": "63746b0f69a42938aff05c9334e9cce17619de52",
+            "entry": "packages/float_utils/float_utils.cp"
+        },
+        "rich": {
+            "git": "https://github.com/FyzzX-999/cplus-rich.git",
+            "version": "0.6.0",
+            "commit": "1478174b47c59e4c7062cd369f91274729794c4a",
+            "entry": "rich.cp"
+        },
+        "harbor": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.3.0",
+            "commit": "e1ff298cf142e82487b57967b7e7680f7bd72c86",
+            "entry": "packages/harbor/harbor.cp"
+        },
+        "sqlite": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "e5aab4133983e01f8c5aa3da854471c5587d684d",
+            "entry": "packages/sqlite/sqlite.cp"
+        },
+        "fmt": {
+            "git": "https://github.com/FyzzX-999/cplus-fmt.git",
+            "version": "1.0.0",
+            "commit": "61ec708317763ae54e6f3cfe3dc0ca746393e7ad",
+            "entry": "fmt.cp"
+        },
+        "jwt": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "a4c18ed0c7873268d702f45d38d89264c219aaae",
+            "entry": "packages/jwt/jwt.cp"
+        },
+        "socket": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.2.0",
+            "commit": "a4c56e0fdcc1a71df597483d9d56696c7781d1eb",
+            "entry": "packages/socket/socket.cp"
+        },
+        "supervisor": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "1e27d9ee3834e3ded5b6a1c7cac963ae83c0106c",
+            "entry": "packages/supervisor/supervisor.cp"
+        },
+        "compression": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "5d8e869b282c48d7da98921443a25672ba76e698",
+            "entry": "packages/compression/compression.cp"
+        },
+        "telegraf": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "00ccee1e906a9dc80730f2c6e9a2fcc834520e21",
+            "entry": "packages/telegraf/telegraf.cp"
+        }
     }
-  }
 }
