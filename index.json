@@ -8,6 +8,13 @@
             "entry": "bytemark.cp",
             "app": true
         },
+        "sforce": {
+            "git": "https://github.com/FyzzX-999/sforce.git",
+            "version": "2.0.0",
+            "commit": "cd027e8f5174276567793f0fd84b635885d71438",
+            "entry": "sforce.cp",
+            "app": true
+        },
         "float_utils": {
             "git": "https://github.com/RydzzKen/cplus-registry.git",
             "version": "1.0.1",
