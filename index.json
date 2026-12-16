@@ -3,8 +3,8 @@
     "modules": {
         "bytemark": {
             "git": "https://github.com/RydzzKen/bytemark.git",
-            "version": "1.3.0",
-            "commit": "17077d41773076f841e1ce6fa254de5a1ffd6d1d",
+            "version": "1.4.0",
+            "commit": "ba71ef62940f28798d0f61e37cd57ab737df5fa2",
             "entry": "bytemark.cp",
             "app": true
         },
