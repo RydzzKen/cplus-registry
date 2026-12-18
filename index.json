@@ -10,8 +10,8 @@
         },
         "sforce": {
             "git": "https://github.com/FyzzX-999/sforce.git",
-            "version": "2.1.0",
-            "commit": "efb117a12a97f213d0a1204377f8e67fddf128ec",
+            "version": "2.2.0",
+            "commit": "eb81390035b6d4312a83691e04ed86e3d84c18c6",
             "entry": "sforce.cp",
             "app": true
         },
