@@ -76,7 +76,7 @@
             "entry": "packages/telegraf/telegraf.cp"
         },
         "argparse": {
-            "git": "https://github.com/FyzzX-999/cplus-argparse",
+            "git": "https://github.com/FyzzX-999/cplus-argparse.git",
             "version": "0.1.0",
             "commit": "636772096fb0959e5f5bb941b8e9da547fa5877f",
             "entry": "argparse.cp"
