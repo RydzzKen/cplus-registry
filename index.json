@@ -74,6 +74,12 @@
             "version": "0.1.0",
             "commit": "00ccee1e906a9dc80730f2c6e9a2fcc834520e21",
             "entry": "packages/telegraf/telegraf.cp"
+        },
+        "argparse": {
+            "git": "https://github.com/FyzzX-999/cplus-argparse",
+            "version": "0.1.0",
+            "commit": "636772096fb0959e5f5bb941b8e9da547fa5877f",
+            "entry": "argparse.cp"
         }
     }
 }
