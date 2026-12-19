@@ -71,8 +71,8 @@
         },
         "inquirer": {
             "git": "https://github.com/RydzzKen/cplus-registry.git",
-            "version": "0.1.1",
-            "commit": "db50e6cb292d67087e1dd811fc97b2698fffa3c4",
+            "version": "0.2.0",
+            "commit": "0466cb0b8171bbdac9bf4bfea938feaee8a2e3e0",
             "entry": "packages/inquirer/inquirer.cp"
         },
         "telegraf": {
