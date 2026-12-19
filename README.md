@@ -55,7 +55,8 @@ file yang source-nya disimpan langsung di repositori ini (`packages/`); `rich`
 dan `fmt` menunjuk ke repositori terpisah. Paket `sqlite` membutuhkan
 interpreter C+ yang menyediakan driver bawaan `sqlite_native` serta runtime
 library SQLite (`libsqlite3`). Paket `inquirer` menyediakan prompt CLI interaktif berwarna dengan simbol `❯` dan
-radio `◉`/`◯`, serta membutuhkan driver bawaan `inquirer_native` pada interpreter C+.
+radio `◉`/`◯`, warna yang dapat dikustomisasi lewat opsi `style`, serta membutuhkan
+driver bawaan `inquirer_native` pada interpreter C+.
 Paket `telegraf` adalah kerangka bot Telegram
 satu file yang memakai modul bawaan `http`, `json`, `fs`, `crypto`, `time`, dan
 `regex`; pembungkus API-nya mencakup seluruh method Bot API yang tercantum pada
