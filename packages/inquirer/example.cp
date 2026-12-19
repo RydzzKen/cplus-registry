@@ -9,6 +9,8 @@
 
 # Warna ANSI dan simbol ❯ / ◉ / ◯ aktif otomatis di terminal.
 # Tambahkan {"color": false} pada opsi prompt untuk mematikan warna.
+# Warna bisa diatur per prompt, misalnya:
+#   "style": {"pointer": "yellow", "highlighted": "bold yellow"}
 
 import "inquirer"
 

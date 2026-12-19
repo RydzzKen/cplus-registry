@@ -51,6 +51,9 @@ interaktif (POSIX). Modul ini pure C+; tidak ada dependensi library tambahan.
 | `inquirer.checkbox(prompt, opts)` | Array string terpilih; opsi `choices` dan `default` array string |
 | `inquirer.secret(prompt [, opts])` | String tersembunyi; opsi `mask` (satu karakter ASCII printable) |
 
+Semua prompt menerima opsi umum `"color": false` (matikan ANSI) dan `"style": {...}`
+(kustomisasi warna per token; lihat bagian berikut).
+
 `text` menerima `validate` berupa fungsi yang dipanggil dengan nilai akhir.
 Fungsi itu mengembalikan `true` untuk valid, atau string pesan error / nilai lain
 (falsy) untuk menampilkan pesan dan meminta input ulang. Input kosong memakai
@@ -85,6 +88,53 @@ otomatis memakai warna ANSI dan simbol ala InquirerPy:
 
 Berikan opsi `"color": false` untuk mematikan warna ANSI (simbol tetap tampil).
 Di luar terminal (misalnya output di-pipe) warna otomatis mati.
+
+## Kustomisasi warna
+
+Warna dapat diatur per prompt dengan opsi `"style"` berupa dictionary token ke
+spesifikasi gaya:
+
+```cplus
+let bahasa = inquirer.select("Pilih bahasa:", {
+  "choices": ["C+", "Python", "C"],
+  "style": {
+    "questionmark": "bold yellow",
+    "question": "bold",
+    "pointer": "yellow",
+    "highlighted": "bold yellow",
+    "answer": "bold green"
+  }
+})
+```
+
+| Token | Dipakai untuk | Default |
+|---|---|---|
+| `questionmark` | simbol `?` | `bold green` |
+| `question` | teks pertanyaan | `bold` |
+| `answer` | jawaban akhir yang dipilih/ditampilkan | `bold cyan` |
+| `pointer` | simbol `❯` | `bold cyan` |
+| `highlighted` | opsi/baris yang sedang disorot kursor | `bold cyan` |
+| `selected` | radio `◉` dan label checkbox terpilih | `bold green` |
+| `unchecked` | radio `◯` checkbox belum terpilih | `dim` |
+| `default` | hint `[Anon]` / `[Y/n]` | `dim` |
+| `error` | pesan validasi | `red` |
+
+Spesifikasi gaya boleh berisi satu atau beberapa token dipisah spasi:
+
+- Nama warna: `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`,
+  `gray`, dan varian `bright_*`.
+- Warna 256: angka `0`–`255` (mis. `"208"`).
+- Warna 24-bit: hex `#rrggbb` (mis. `"#ff8800"`).
+- Latar belakang: awalan `bg:` (mis. `"bg:blue"`, `"bg:#112233"`); awalan `fg:` opsional.
+- Modifier: `bold`, `dim`, `italic`, `underline`, `blink`, `reverse`, `hidden`, `strike`.
+- `""`, `"none"`, atau `"plain"` menghapus gaya untuk token tersebut.
+
+Token yang tidak dikenal atau warna yang tidak valid menimbulkan error. Opsi
+`"color": false` mematikan semua warna meskipun `"style"` diisi.
+
+Saat `select`/`checkbox` menunggu tombol, kursor terminal disembunyikan agar tidak
+berkedip di bawah daftar pilihan; kursor selalu ditampilkan kembali setelah selesai,
+error, atau `Ctrl+C`.
 
 ## Ctrl+C dan terminal
 
