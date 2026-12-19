@@ -7,6 +7,9 @@
 #
 # Semua prompt membutuhkan terminal interaktif. Tekan Ctrl+C untuk membatalkan.
 
+# Warna ANSI dan simbol ❯ / ◉ / ◯ aktif otomatis di terminal.
+# Tambahkan {"color": false} pada opsi prompt untuk mematikan warna.
+
 import "inquirer"
 
 fn jalankan() {

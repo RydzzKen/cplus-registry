@@ -32,6 +32,31 @@ import "text"
 let _secret_module = secret
 let _text_module = text
 let _esc = chr(27)
+let _s_reset = _esc + "[0m"
+let _s_bold = _esc + "[1m"
+let _s_dim = _esc + "[2m"
+let _s_red = _esc + "[31m"
+let _s_green_bold = _esc + "[1;32m"
+let _s_cyan_bold = _esc + "[1;36m"
+
+fn _paint(text, code, enabled) {
+  if not enabled { return text }
+  return code + text + _s_reset
+}
+
+fn _color_enabled(opts) {
+  let color = opts["color"]
+  if color == nil { return inquirer_native.is_tty() }
+  if type(color) != "boolean" {
+    error("inquirer option 'color' must be a boolean")
+  }
+  if not color { return false }
+  return inquirer_native.is_tty()
+}
+
+fn _prompt_head(prompt, color) {
+  return _paint("?", _s_green_bold, color) + " " + _paint(prompt, _s_bold, color)
+}
 
 fn _need_prompt(prompt, fn_name) {
   if type(prompt) != "string" {
@@ -127,37 +152,48 @@ fn _clear_line_block(count) {
   process.flush()
 }
 
-fn _select_lines(choices, selected) {
+fn _select_lines(choices, selected, color) {
   let i = 0
   while i < len(choices) {
     let prefix = "  "
-    if i == selected { prefix = "> " }
-    process.write("\r" + _esc + "[K" + prefix + choices[i] + "\n")
+    let label = choices[i]
+    if i == selected {
+      prefix = _paint("❯", _s_cyan_bold, color) + " "
+      label = _paint(choices[i], _s_cyan_bold, color)
+    }
+    process.write("\r" + _esc + "[K" + prefix + label + "\n")
     i = i + 1
   }
 }
 
-fn _redraw_select(choices, selected) {
+fn _redraw_select(choices, selected, color) {
   process.write(_esc + "[" + str(len(choices)) + "A")
-  _select_lines(choices, selected)
+  _select_lines(choices, selected, color)
   process.flush()
 }
 
-fn _checkbox_lines(choices, chosen, cursor) {
+fn _checkbox_lines(choices, chosen, cursor, color) {
   let i = 0
   while i < len(choices) {
     let pointer = "  "
-    if i == cursor { pointer = "> " }
-    let box = "[ ]"
-    if chosen[i] { box = "[x]" }
-    process.write("\r" + _esc + "[K" + pointer + box + " " + choices[i] + "\n")
+    let radio = _paint("◯", _s_dim, color)
+    let label = choices[i]
+    if chosen[i] {
+      radio = _paint("◉", _s_green_bold, color)
+      label = _paint(choices[i], _s_green_bold, color)
+    }
+    if i == cursor {
+      pointer = _paint("❯", _s_cyan_bold, color) + " "
+      label = _paint(choices[i], _s_cyan_bold, color)
+    }
+    process.write("\r" + _esc + "[K" + pointer + radio + " " + label + "\n")
     i = i + 1
   }
 }
 
-fn _redraw_checkbox(choices, chosen, cursor) {
+fn _redraw_checkbox(choices, chosen, cursor, color) {
   process.write(_esc + "[" + str(len(choices)) + "A")
-  _checkbox_lines(choices, chosen, cursor)
+  _checkbox_lines(choices, chosen, cursor, color)
   process.flush()
 }
 
@@ -204,8 +240,9 @@ fn text(prompt, opts = nil) {
   if validate != nil and type(validate) != "function" {
     error("inquirer.text() option 'validate' must be a function")
   }
-  let shown = prompt
-  if def != nil { shown = shown + " [" + def + "]" }
+  let color = _color_enabled(config)
+  let shown = _prompt_head(prompt, color)
+  if def != nil { shown = shown + " " + _paint("[" + def + "]", _s_dim, color) }
   shown = shown + " "
   while true {
     let value = input(shown)
@@ -215,9 +252,9 @@ fn text(prompt, opts = nil) {
     let verdict = validate(value)
     if verdict == true { return value }
     if type(verdict) == "string" and len(verdict) > 0 {
-      print(verdict)
+      print(_paint(verdict, _s_red, color))
     } else {
-      print("Input tidak valid.")
+      print(_paint("Input tidak valid.", _s_red, color))
     }
   }
 }
@@ -230,9 +267,10 @@ fn confirm(prompt, opts = nil) {
   if type(def) != "boolean" {
     error("inquirer.confirm() option 'default' must be a boolean")
   }
+  let color = _color_enabled(config)
   let hint = "[Y/n]"
   if not def { hint = "[y/N]" }
-  let shown = prompt + " " + hint + " "
+  let shown = _prompt_head(prompt, color) + " " + _paint(hint, _s_dim, color) + " "
   while true {
     let value = input(shown)
     if value == nil { error("inquirer.confirm() input closed") }
@@ -240,7 +278,7 @@ fn confirm(prompt, opts = nil) {
     if answer == "" { return def }
     if answer == "y" or answer == "yes" or answer == "ya" { return true }
     if answer == "n" or answer == "no" or answer == "tidak" { return false }
-    print("Jawab y atau n.")
+    print(_paint("Jawab y atau n.", _s_red, color))
   }
 }
 
@@ -249,27 +287,28 @@ fn select(prompt, opts = nil) {
   let config = _options(opts)
   let choices = _choices(config, "select")
   let n = len(choices)
+  let color = _color_enabled(config)
   let selected = _default_index(config, choices, "select")
   let done = false
   let answer = choices[selected]
-  process.write(prompt + "\n")
+  process.write(_prompt_head(prompt, color) + "\n")
   try {
-    _select_lines(choices, selected)
+    _select_lines(choices, selected, color)
     process.flush()
     while not done {
       let key = inquirer_native.read_key()
       if key == "up" or key == "k" {
         selected = (selected - 1 + n) % n
-        _redraw_select(choices, selected)
+        _redraw_select(choices, selected, color)
       } else if key == "down" or key == "j" {
         selected = (selected + 1) % n
-        _redraw_select(choices, selected)
+        _redraw_select(choices, selected, color)
       } else if key == "home" {
         selected = 0
-        _redraw_select(choices, selected)
+        _redraw_select(choices, selected, color)
       } else if key == "end" {
         selected = n - 1
-        _redraw_select(choices, selected)
+        _redraw_select(choices, selected, color)
       } else if key == "enter" {
         answer = choices[selected]
         done = true
@@ -282,7 +321,7 @@ fn select(prompt, opts = nil) {
   } finally {
     _clear_line_block(n + 1)
   }
-  process.write(prompt + " " + answer + "\n")
+  process.write(_prompt_head(prompt, color) + " " + _paint(answer, _s_cyan_bold, color) + "\n")
   process.flush()
   return answer
 }
@@ -292,31 +331,32 @@ fn checkbox(prompt, opts = nil) {
   let config = _options(opts)
   let choices = _choices(config, "checkbox")
   let n = len(choices)
+  let color = _color_enabled(config)
   let chosen = _checkbox_defaults(config, choices)
   let cursor = 0
   let done = false
   let answer = []
-  process.write(prompt + "\n")
+  process.write(_prompt_head(prompt, color) + "\n")
   try {
-    _checkbox_lines(choices, chosen, cursor)
+    _checkbox_lines(choices, chosen, cursor, color)
     process.flush()
     while not done {
       let key = inquirer_native.read_key()
       if key == "up" or key == "k" {
         cursor = (cursor - 1 + n) % n
-        _redraw_checkbox(choices, chosen, cursor)
+        _redraw_checkbox(choices, chosen, cursor, color)
       } else if key == "down" or key == "j" {
         cursor = (cursor + 1) % n
-        _redraw_checkbox(choices, chosen, cursor)
+        _redraw_checkbox(choices, chosen, cursor, color)
       } else if key == "home" {
         cursor = 0
-        _redraw_checkbox(choices, chosen, cursor)
+        _redraw_checkbox(choices, chosen, cursor, color)
       } else if key == "end" {
         cursor = n - 1
-        _redraw_checkbox(choices, chosen, cursor)
+        _redraw_checkbox(choices, chosen, cursor, color)
       } else if key == "space" {
         chosen[cursor] = not chosen[cursor]
-        _redraw_checkbox(choices, chosen, cursor)
+        _redraw_checkbox(choices, chosen, cursor, color)
       } else if key == "a" {
         let all_chosen = true
         let i = 0
@@ -329,7 +369,7 @@ fn checkbox(prompt, opts = nil) {
           chosen[i] = not all_chosen
           i = i + 1
         }
-        _redraw_checkbox(choices, chosen, cursor)
+        _redraw_checkbox(choices, chosen, cursor, color)
       } else if key == "enter" {
         answer = _checkbox_result(choices, chosen)
         done = true
@@ -342,7 +382,8 @@ fn checkbox(prompt, opts = nil) {
   } finally {
     _clear_line_block(n + 1)
   }
-  process.write(prompt + " " + _join(answer, ", ") + "\n")
+  let shown = _join(answer, ", ")
+  process.write(_prompt_head(prompt, color) + " " + _paint(shown, _s_cyan_bold, color) + "\n")
   process.flush()
   return answer
 }
@@ -351,9 +392,11 @@ fn secret(prompt, opts = nil) {
   _need_prompt(prompt, "secret")
   let config = _options(opts)
   let mask = config["mask"]
-  if mask == nil { return _secret_module.read(prompt) }
+  let color = _color_enabled(config)
+  let shown = _prompt_head(prompt, color)
+  if mask == nil { return _secret_module.read(shown) }
   if type(mask) != "string" {
     error("inquirer.secret() option 'mask' must be a string")
   }
-  return _secret_module.mask(prompt, mask)
+  return _secret_module.mask(shown, mask)
 }

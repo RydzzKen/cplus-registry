@@ -61,6 +61,31 @@ Enter untuk selesai, dan Spasi untuk mencentang pada checkbox. Pada `select`,
 tombol `k` dan `j` juga tersedia; pada `checkbox`, `a` mencentang atau
 membatalkan semua pilihan.
 
+## Tampilan dan warna
+
+Di terminal interaktif (ketika `inquirer_native.is_tty()` bernilai `true`), prompt
+otomatis memakai warna ANSI dan simbol ala InquirerPy:
+
+```text
+? Pilih bahasa:
+❯ C+
+  Python
+  C
+```
+
+`❯` menandai pilihan aktif. Pada `checkbox`, lingkaran `◉` berarti terpilih dan
+`◯` berarti belum terpilih; Spasi mengubah tandanya:
+
+```text
+? Pilih modul:
+❯ ◉ sqlite
+  ◯ harbor
+  ◯ logging
+```
+
+Berikan opsi `"color": false` untuk mematikan warna ANSI (simbol tetap tampil).
+Di luar terminal (misalnya output di-pipe) warna otomatis mati.
+
 ## Ctrl+C dan terminal
 
 Mode raw hanya aktif saat menunggu tombol; perubahan terminal selalu
