@@ -30,6 +30,13 @@ print("Halo ${nama}! Favorit: ${bahasa}")
 print(fitur)
 ```
 
+Contoh lengkap yang mencakup kelima prompt dan penanganan `Ctrl+C` ada di
+[`example.cp`](example.cp). Jalankan setelah memasang modul:
+
+```sh
+cplus example.cp
+```
+
 Pasang lewat registry dengan `cplus install inquirer`. Interpreter C+ harus
 menyertakan modul bawaan `inquirer_native` dan dijalankan pada terminal
 interaktif (POSIX). Modul ini pure C+; tidak ada dependensi library tambahan.
