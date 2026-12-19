@@ -18,7 +18,11 @@ yang menjadi entry point:
       "version": "1.0.0",
       "commit": "0123456789abcdef0123456789abcdef01234567",
       "entry": "nama_modul.cp",
-      "app": true
+      "app": true,
+      "description": "Ringkasan singkat modul",
+      "author": "Nama Penulis",
+      "author_email": "opsional@example.com",
+      "license": "MIT"
     }
   }
 }
@@ -37,22 +41,39 @@ launcher, dan uninstall hanya menghapus launcher yang masih ditandai
 `# cplus-app-launcher: <nama>`. Paket app tetap harus berupa satu file `.cp`
 yang membaca argumen lewat `argc()`/`arg(i)`.
 
+Field metadata opsional yang disimpan ke manifest lokal saat `install`/`update`
+dan ditampilkan oleh `cplus show`:
+
+- `description` — ringkasan satu kalimat; juga dipakai `cplus search`.
+- `author` — nama penulis atau pemelihara modul.
+- `author_email` — email kontak, opsional.
+- `license` — nama lisensi pendek/SPDX, mis. `MIT`, `Apache-2.0`, `GPL-3.0`.
+
+Semua field metadata bersifat opsional dan tidak mengandung tab/baris baru.
+Entri lama yang belum memilikinya tetap valid; CLI lama juga mengabaikan field
+yang tidak dikenalnya. Isi metadata sedetail mungkin saat menambahkan modul
+baru agar `cplus show` dan `cplus search` berguna.
+
 ## Menambahkan modul
 
-1. Tinjau kode dan lisensi repositori modul.
+1. Tinjau kode dan lisensi repositori modul; `license` di `index.json` harus
+   cocok dengan lisensi repositori tersebut.
 2. Pastikan file entry tersedia pada commit yang akan dipublikasikan.
-3. Tambahkan entri ke `index.json` melalui pull request.
+3. Tambahkan entri ke `index.json` lengkap dengan `description`, `author`,
+   `license`, dan opsional `author_email` melalui pull request.
 
 Modul menjalankan kode saat diimpor, jadi katalog hanya boleh memuat modul yang
 telah ditinjau.
 
-Katalog menyediakan `bytemark`, `float_utils`, `rich`, `harbor`, `sqlite`,
-`jwt`, `socket`, `supervisor`, `compression`, `inquirer`, dan `telegraf`.
-`bytemark` adalah paket app: install membuat command `bytemark` untuk
-menyisipkan, membaca, mencari, dan menghapus metadata pada file tanpa mengubah
-byte aslinya. Sebagian besar adalah paket satu
-file yang source-nya disimpan langsung di repositori ini (`packages/`); `rich`
-dan `fmt` menunjuk ke repositori terpisah. Paket `sqlite` membutuhkan
+Katalog menyediakan `bytemark`, `sforce`, `float_utils`, `rich`, `harbor`,
+`sqlite`, `fmt`, `jwt`, `socket`, `supervisor`, `compression`, `inquirer`, dan
+`telegraf`. `bytemark` dan `sforce` adalah paket app: install membuat command
+dengan nama masing-masing. `bytemark` menyisipkan, membaca, mencari, dan
+menghapus metadata pada file tanpa mengubah byte aslinya, sedangkan `sforce`
+adalah runner wordlist multi-thread/multiprocess untuk perintah shell. Sebagian
+besar adalah paket satu file yang source-nya disimpan langsung di repositori ini
+(`packages/`); `bytemark`, `rich`, `fmt`, dan `sforce` menunjuk ke repositori
+terpisah. Paket `sqlite` membutuhkan
 interpreter C+ yang menyediakan driver bawaan `sqlite_native` serta runtime
 library SQLite (`libsqlite3`). Paket `inquirer` menyediakan prompt CLI interaktif berwarna dengan simbol `❯` dan
 radio `◉`/`◯`, warna yang dapat dikustomisasi lewat opsi `style`, serta membutuhkan
