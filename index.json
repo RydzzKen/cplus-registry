@@ -69,6 +69,12 @@
             "commit": "5d8e869b282c48d7da98921443a25672ba76e698",
             "entry": "packages/compression/compression.cp"
         },
+        "inquirer": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "65ab7274fc7fdf6f949baf877883be009b8ec7c8",
+            "entry": "packages/inquirer/inquirer.cp"
+        },
         "telegraf": {
             "git": "https://github.com/RydzzKen/cplus-registry.git",
             "version": "0.1.0",
