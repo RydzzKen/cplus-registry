@@ -31,15 +31,38 @@ yang menjadi entry point:
 Gunakan hash commit penuh agar instalasi dapat diulang dan tidak berubah hanya
 karena branch atau tag dipindahkan. `entry` adalah path relatif di repositori
 modul. Nama modul harus identifier C+: diawali huruf atau `_`, lalu boleh
-berisi huruf, angka, dan `_`. MVP installer hanya memasang file entry `.cp`
-tunggal; file pendamping belum disalin.
+berisi huruf, angka, dan `_`.
+
+Untuk paket satu file (default), cukup `entry` ke file `.cp`; installer lama
+dan baru tetap mendukung format ini.
+
+Untuk paket multi-file (opsional), tambahkan `files` berisi daftar path file
+`.cp` relatif terhadap folder package (folder tempat `entry` berada). Entry
+paket multi-file harus bernama `__init__.cp`, dan `files` harus menyertakan
+entry tersebut. Contoh:
+
+```json
+"rich": {
+  "git": "https://github.com/FyzzX-999/cplus-rich.git",
+  "version": "1.0.0",
+  "commit": "<commit-penuh>",
+  "entry": "rich/__init__.cp",
+  "files": ["__init__.cp", "panel.cp", "table.cp"]
+}
+```
+
+Installer C+ akan memasang file yang terdaftar sebagai folder
+`~/.local/share/cplus/modules/rich/` agar bisa dipakai dengan
+`import "rich"` atau `from "rich.panel" use Panel`. File di luar `files` tidak
+disalin. Path `files` harus relatif aman (tanpa `..`, tanpa path absolut).
 
 Field opsional `"app": true` menandai paket sebagai aplikasi CLI. Selain
 memasang modul, `cplus install` membuat launcher executable di
 `~/.local/bin/<nama>` yang menjalankan `import "<nama>"`. Update me-refresh
 launcher, dan uninstall hanya menghapus launcher yang masih ditandai
-`# cplus-app-launcher: <nama>`. Paket app tetap harus berupa satu file `.cp`
-yang membaca argumen lewat `argc()`/`arg(i)`.
+`# cplus-app-launcher: <nama>`. Paket app saat ini biasanya berupa satu file
+`.cp` (atau paket dengan `__init__.cp` yang menjalankan CLI saat diimpor) dan
+membaca argumen lewat `argc()`/`arg(i)`.
 
 Field metadata opsional yang disimpan ke manifest lokal saat `install`/`update`
 dan ditampilkan oleh `cplus show`:
@@ -66,14 +89,16 @@ Modul menjalankan kode saat diimpor, jadi katalog hanya boleh memuat modul yang
 telah ditinjau.
 
 Katalog menyediakan `bytemark`, `sforce`, `float_utils`, `rich`, `harbor`,
-`sqlite`, `fmt`, `jwt`, `socket`, `supervisor`, `compression`, `inquirer`, dan
-`telegraf`. `bytemark` dan `sforce` adalah paket app: install membuat command
-dengan nama masing-masing. `bytemark` menyisipkan, membaca, mencari, dan
-menghapus metadata pada file tanpa mengubah byte aslinya, sedangkan `sforce`
-adalah runner wordlist multi-thread/multiprocess untuk perintah shell. Sebagian
-besar adalah paket satu file yang source-nya disimpan langsung di repositori ini
-(`packages/`); `bytemark`, `rich`, `fmt`, dan `sforce` menunjuk ke repositori
-terpisah. Paket `sqlite` membutuhkan
+`sqlite`, `fmt`, `jwt`, `socket`, `supervisor`, `compression`, `inquirer`,
+`telegraf`, dan `textkit`. `bytemark` dan `sforce` adalah paket app: install
+membuat command dengan nama masing-masing. `bytemark` menyisipkan, membaca,
+mencari, dan menghapus metadata pada file tanpa mengubah byte aslinya,
+sedangkan `sforce` adalah runner wordlist multi-thread/multiprocess untuk
+perintah shell. Sebagian besar adalah paket satu file yang source-nya disimpan
+langsung di repositori ini (`packages/`); `bytemark`, `rich`, `fmt`, dan
+`sforce` menunjuk ke repositori terpisah. `textkit` adalah contoh paket
+multi-file (`__init__.cp` + submodul) untuk membuktikan dukungan
+`import`/`from ... use ...` paket. Paket `sqlite` membutuhkan
 interpreter C+ yang menyediakan driver bawaan `sqlite_native` serta runtime
 library SQLite (`libsqlite3`). Paket `inquirer` menyediakan prompt CLI interaktif berwarna dengan simbol `❯` dan
 radio `◉`/`◯`, warna yang dapat dikustomisasi lewat opsi `style`, serta membutuhkan

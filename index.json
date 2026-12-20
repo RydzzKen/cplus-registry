@@ -132,6 +132,21 @@
             "author": "RydzzKen",
             "author_email": "ridwanmptn1102@gmail.com",
             "license": "MIT"
+        },
+        "textkit": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "349bdeb17db5c9ff04c4ed4116e3b7666fb02c1d",
+            "entry": "packages/textkit/__init__.cp",
+            "files": [
+                "__init__.cp",
+                "case.cp",
+                "slug.cp"
+            ],
+            "description": "Utilitas teks kecil multi-file: case, snake/kebab, dan slugify",
+            "author": "RydzzKen",
+            "author_email": "ridwanmptn1102@gmail.com",
+            "license": "MIT"
         }
     }
 }
