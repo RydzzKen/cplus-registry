@@ -11,7 +11,7 @@ yang menjadi entry point:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "modules": {
     "nama_modul": {
       "git": "https://github.com/pemilik/nama-modul.git",
@@ -22,7 +22,11 @@ yang menjadi entry point:
       "description": "Ringkasan singkat modul",
       "author": "Nama Penulis",
       "author_email": "opsional@example.com",
-      "license": "MIT"
+      "license": "MIT",
+      "requires_cplus": ">=2.0.0",
+      "dependencies": {
+        "socket": ">=0.2.0"
+      }
     }
   }
 }
@@ -76,6 +80,39 @@ Semua field metadata bersifat opsional dan tidak mengandung tab/baris baru.
 Entri lama yang belum memilikinya tetap valid; CLI lama juga mengabaikan field
 yang tidak dikenalnya. Isi metadata sedetail mungkin saat menambahkan modul
 baru agar `cplus show` dan `cplus search` berguna.
+
+## Ketergantungan modul
+
+Dua field opsional berikut membatasi apakah sebuah modul boleh dipasang/diperbarui
+oleh installer C+ yang mendukungnya:
+
+- `requires_cplus` — constraint versi interpreter C+ yang dibutuhkan, mis.
+  `">=2.0.0"`.
+- `dependencies` — objek berisi nama modul registry lain dan constraint versinya,
+  mis. `{"socket": ">=0.2.0"}`.
+
+Constraint versi berupa satu atau lebih comparator `>=`, `>`, `<=`, `<`, atau
+`=` yang dipisah spasi atau koma dan digabung dengan AND. Batas atas bersifat
+opsional; tulis comparator tambahan secara langsung, tanpa tanda kurung siku:
+
+```json
+"requires_cplus": ">=2.0.0, <3.0.0",
+"dependencies": {
+  "socket": ">=0.2.0 <1.0.0"
+}
+```
+
+`requires_cplus` dibandingkan dengan versi interpreter C+ yang sedang
+menjalankan installer. Setiap entri `dependencies` harus berupa modul registry
+yang sudah terpasang dengan versi yang memenuhi constraint; auto-install
+dependency transitive belum dilakukan, dan registry saat ini hanya menyimpan
+satu versi terbaru per modul sehingga constraint dengan batas atas hanya bisa
+dicek terhadap versi terbaru yang tersedia.
+
+Field ini opsional; entri lama tetap valid. Installer C+ lama mengabaikan field
+yang tidak dikenalnya, jadi penegakan `requires_cplus`/`dependencies` hanya
+berlaku pada installer yang sudah mendukungnya. Naikkan `schema_version` saat
+field baru mulai dipakai; saat ini katalog memakai `schema_version: 2`.
 
 ## Menambahkan modul
 
