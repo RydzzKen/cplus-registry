@@ -147,6 +147,22 @@
             "author": "RydzzKen",
             "author_email": "ridwanmptn1102@gmail.com",
             "license": "MIT"
+        },
+        "cptorch": {
+            "git": "https://github.com/RydzzKen/cplus-registry.git",
+            "version": "0.1.0",
+            "commit": "aa93e2e4a0ecc728764ab04dca52c4923a523f90",
+            "entry": "packages/cptorch/__init__.cp",
+            "files": [
+                "__init__.cp",
+                "worker.py",
+                "README.md"
+            ],
+            "requires_cplus": ">=2.1.0",
+            "description": "Tensor dan inference functional/handle-based lewat worker eksternal",
+            "author": "RydzzKen",
+            "author_email": "ridwanmptn1102@gmail.com",
+            "license": "MIT"
         }
     }
 }
