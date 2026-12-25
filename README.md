@@ -144,3 +144,9 @@ Paket `telegraf` adalah kerangka bot Telegram
 satu file yang memakai modul bawaan `http`, `json`, `fs`, `crypto`, `time`, dan
 `regex`; pembungkus API-nya mencakup seluruh method Bot API yang tercantum pada
 dokumentasi resmi saat modul ini dirilis.
+Paket `cptorch` menyediakan operasi tensor dan inference functional/handle-based;
+facade C+ menjalankan worker backend di proses terpisah lewat TCP loopback memakai
+modul bawaan `process` dan `net`, sehingga build interpreter tetap tanpa dependensi
+tambahan. Paket ini memerlukan C+ `>=2.1.0`, dan worker memerlukan Python 3 serta
+backend tensor opsional; tanpa backend, `doctor()` melaporkan backend tidak tersedia
+dan operasi tensor mengembalikan `BackendUnavailable`.
