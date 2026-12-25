@@ -3,8 +3,8 @@
     "modules": {
         "bytemark": {
             "git": "https://github.com/RydzzKen/bytemark.git",
-            "version": "1.4.0",
-            "commit": "ba71ef62940f28798d0f61e37cd57ab737df5fa2",
+            "version": "1.5.0",
+            "commit": "fe4dd513add8077a1b7e7979b853e60964b3337b",
             "entry": "bytemark.cp",
             "app": true,
             "description": "App CLI: sisipkan, baca, cari, dan hapus metadata file tanpa mengubah byte asli",
