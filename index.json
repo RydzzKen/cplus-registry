@@ -183,7 +183,7 @@
     "qrcode": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
       "version": "0.1.0",
-      "commit": "3a4a1f4f135009a71308135ea43d5f07f4038f65",
+      "commit": "5a7605d2e5b293c5445b92a4cbe81da1c976fdab",
       "entry": "packages/qrcode/__init__.cp",
       "files": [
         "__init__.cp",
