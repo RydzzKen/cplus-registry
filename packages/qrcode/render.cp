@@ -112,26 +112,6 @@ fn _adler32(bytes_list) {
   return b * 65536 + a
 }
 
-fn _crc32(bytes_list) {
-  # bitwise CRC32 with arithmetic
-  let crc = 4294967295
-  for byte in bytes_list {
-    let x = _crc_xor_byte(crc, int(byte))
-    crc = x
-    # process 8 bits
-    let bit = 0
-    while bit < 8 {
-      let low = crc % 2
-      crc = int(crc / 2)
-      if low == 1 {
-        crc = _crc_xor_u32(crc, 3988292384) # 0xEDB88320
-      }
-      bit = bit + 1
-    }
-  }
-  return _crc_xor_u32(crc, 4294967295)
-}
-
 fn _crc_xor_u32(a, b) {
   # xor two uint32 values using arithmetic
   let res = 0
@@ -151,25 +131,54 @@ fn _crc_xor_u32(a, b) {
   return res
 }
 
-fn _crc_xor_byte(crc, byte) {
-  # xor low byte of crc with byte
-  let low = crc % 256
-  let high = int(crc / 256)
-  let xored = 0
+fn _crc_xor_byte_low(crc, byte) {
+  # xor low 8 bits of crc with byte
+  let low = int(crc) % 256
+  let res = 0
   let bit = 1
   let x = low
-  let y = byte
+  let y = int(byte)
   let i = 0
   while i < 8 {
     let xb = x % 2
     let yb = y % 2
-    if (xb + yb) % 2 == 1 { xored = xored + bit }
+    if (xb + yb) % 2 == 1 { res = res + bit }
     x = int(x / 2)
     y = int(y / 2)
     bit = bit * 2
     i = i + 1
   }
-  return high * 256 + xored
+  return res
+}
+
+fn _crc_make_table() {
+  let table = []
+  let n = 0
+  while n < 256 {
+    let c = n
+    let k = 0
+    while k < 8 {
+      let low = c % 2
+      c = int(c / 2)
+      if low == 1 { c = _crc_xor_u32(c, 3988292384) }
+      k = k + 1
+    }
+    push(table, c)
+    n = n + 1
+  }
+  return table
+}
+
+let _CRC_TABLE = _crc_make_table()
+
+fn _crc32(bytes_list) {
+  # table-driven CRC32 (faster than per-bit)
+  let crc = 4294967295
+  for byte in bytes_list {
+    let idx = _crc_xor_byte_low(crc, byte)
+    crc = _crc_xor_u32(_CRC_TABLE[idx], int(crc / 256))
+  }
+  return _crc_xor_u32(crc, 4294967295)
 }
 
 fn _png_chunk(chunk_type, data) {
@@ -238,7 +247,7 @@ fn qr_to_png_bytes(qr, opts) {
   if qr == nil { return nil }
   let m = qr["matrix"]
   let size = qr["size"]
-  let scale = 8
+  let scale = 4
   let border = 4
   if opts != nil and type(opts) == "dictionary" {
     if _has_key(opts, "scale") { scale = int(opts["scale"]) }
