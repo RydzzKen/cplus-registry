@@ -192,7 +192,7 @@
         "render.cp",
         "util.cp"
       ],
-      "description": "Generator QR code pure C+: ASCII/SVG/PNG output dan info QR",
+      "description": "Generator QR Code: ASCII/SVG/PNG output dan info QR",
       "author": "RydzzKen",
       "author_email": "ridwanmptn1102@gmail.com",
       "license": "MIT"
