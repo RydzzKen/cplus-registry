@@ -15,17 +15,17 @@ Modul validasi schema untuk nilai `dictionary`/`array` di C+.
 ## Contoh
 
 ```cplus
-import "validator" as v
+import "validator"
 
-let schema = v.object({
-  "name":  v.string({"required": true, "min": 1, "max": 50}),
-  "age":   v.integer({"min": 0}),
-  "role":  v.enum(["admin", "user"], {"default": "user"}),
-  "tags":  v.array({"item": v.string({"min": 1})})
+let schema = validator.object({
+  "name":  validator.string({"required": true, "min": 1, "max": 50}),
+  "age":   validator.integer({"min": 0}),
+  "role":  validator.enum(["admin", "user"], {"default": "user"}),
+  "tags":  validator.array({"item": validator.string({"min": 1})})
 })
 
 let data = {"name": "Budi", "age": 20, "tags": ["cplus", "cli"]}
-let r = v.check(schema, data)
+let r = validator.check(schema, data)
 
 if r["ok"] {
   print(r["value"])   # data tervalidasi/ternormalisasi

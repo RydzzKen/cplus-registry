@@ -200,7 +200,7 @@
     "validator": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
       "version": "0.1.0",
-      "commit": "2840a4a4dfaf97ab8134942a664572a18747b0ce",
+      "commit": "8f34623fd2db469f44fe347eb96dbd148684c298",
       "entry": "packages/validator/__init__.cp",
       "files": [
         "__init__.cp",
@@ -233,7 +233,7 @@
     },
     "redis": {
       "git": "https://github.com/RydzzKen/cplus-registry.git",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "commit": "2840a4a4dfaf97ab8134942a664572a18747b0ce",
       "entry": "packages/redis/__init__.cp",
       "files": [
