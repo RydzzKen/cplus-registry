@@ -196,6 +196,61 @@
       "author": "RydzzKen",
       "author_email": "ridwanmptn1102@gmail.com",
       "license": "MIT"
+    },
+    "validator": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "2840a4a4dfaf97ab8134942a664572a18747b0ce",
+      "entry": "packages/validator/__init__.cp",
+      "files": [
+        "__init__.cp",
+        "schema.cp",
+        "rules.cp",
+        "format.cp",
+        "README.md"
+      ],
+      "description": "Validasi schema dict/array dengan rule deklaratif dan error path",
+      "author": "RydzzKen",
+      "author_email": "ridwanmptn1102@gmail.com",
+      "license": "MIT"
+    },
+    "template": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "2840a4a4dfaf97ab8134942a664572a18747b0ce",
+      "entry": "packages/template/__init__.cp",
+      "files": [
+        "__init__.cp",
+        "parse.cp",
+        "render.cp",
+        "html.cp",
+        "README.md"
+      ],
+      "description": "Template engine Mustache-subset untuk teks dan HTML",
+      "author": "RydzzKen",
+      "author_email": "ridwanmptn1102@gmail.com",
+      "license": "MIT"
+    },
+    "redis": {
+      "git": "https://github.com/RydzzKen/cplus-registry.git",
+      "version": "0.1.0",
+      "commit": "2840a4a4dfaf97ab8134942a664572a18747b0ce",
+      "entry": "packages/redis/__init__.cp",
+      "files": [
+        "__init__.cp",
+        "client.cp",
+        "resp.cp",
+        "errors.cp",
+        "README.md"
+      ],
+      "requires_cplus": ">=2.1.0",
+      "dependencies": {
+        "socket": ">=0.2.0"
+      },
+      "description": "Client Redis RESP dasar (PING/GET/SET/DEL/INCR/EXPIRE) di atas socket",
+      "author": "RydzzKen",
+      "author_email": "ridwanmptn1102@gmail.com",
+      "license": "MIT"
     }
   }
 }

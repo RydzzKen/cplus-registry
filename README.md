@@ -127,15 +127,16 @@ telah ditinjau.
 
 Katalog menyediakan `bytemark`, `sforce`, `float_utils`, `rich`, `harbor`,
 `sqlite`, `fmt`, `jwt`, `socket`, `supervisor`, `compression`, `inquirer`,
-`telegraf`, `textkit`, `beautifulsoup`, dan `qrcode`. `bytemark` dan `sforce` adalah paket app: install
+`telegraf`, `textkit`, `cptorch`, `beautifulsoup`, `qrcode`, `validator`,
+`template`, dan `redis`. `bytemark` dan `sforce` adalah paket app: install
 membuat command dengan nama masing-masing. `bytemark` menyisipkan, membaca,
 mencari, dan menghapus metadata pada file tanpa mengubah byte aslinya,
 sedangkan `sforce` adalah runner wordlist multi-thread/multiprocess untuk
 perintah shell. Sebagian besar adalah paket satu file yang source-nya disimpan
 langsung di repositori ini (`packages/`); `bytemark`, `rich`, `fmt`, dan
-`sforce` menunjuk ke repositori terpisah. `textkit`, `beautifulsoup`, dan `qrcode` adalah contoh paket
-multi-file (`__init__.cp` + submodul) untuk membuktikan dukungan
-`import`/`from ... use ...` paket. Paket `sqlite` membutuhkan
+`sforce` menunjuk ke repositori terpisah. `textkit`, `beautifulsoup`, `qrcode`,
+`validator`, `template`, dan `redis` adalah paket multi-file (`__init__.cp` +
+submodul). Paket `sqlite` membutuhkan
 interpreter C+ yang menyediakan driver bawaan `sqlite_native` serta runtime
 library SQLite (`libsqlite3`). Paket `inquirer` menyediakan prompt CLI interaktif berwarna dengan simbol `❯` dan
 radio `◉`/`◯`, warna yang dapat dikustomisasi lewat opsi `style`, serta membutuhkan
@@ -150,3 +151,8 @@ modul bawaan `process` dan `net`, sehingga build interpreter tetap tanpa depende
 tambahan. Paket ini memerlukan C+ `>=2.1.0`, dan worker memerlukan Python 3 serta
 backend tensor opsional; tanpa backend, `doctor()` melaporkan backend tidak tersedia
 dan operasi tensor mengembalikan `BackendUnavailable`.
+Paket `validator` menyediakan validasi schema dict/array dengan rule deklaratif
+dan error path. Paket `template` menyediakan render template subset Mustache
+untuk teks/HTML. Paket `redis` adalah client Redis RESP dasar (command umum +
+helper `get/set/del/incr/expire`) di atas modul `socket`; butuh server Redis
+yang dapat diakses dan modul dependency `socket`.
